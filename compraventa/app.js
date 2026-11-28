@@ -917,6 +917,7 @@
     sig("salir", "Sí, cerrar sesión", "rojo") + sig("atras", "No, quedarme aquí", "gris");
   const secAyuda = (ic, t, cuerpo) => '<section class="tarjeta ayuda"><h2><span class="ic">' + ic + "</span> " + t + "</h2>" + cuerpo + "</section>";
   SCREENS.ayuda = () => "<h1>¿Cómo se usa?</h1>" +
+    '<a class="guia" href="guia.docx" target="_blank" rel="noopener"><span class="ic">📄</span> Abrir la guía con fotos</a>' +
     '<div class="pausa"><div class="grande">' + h(T.pausaTitulo) + "</div><div>" + h(T.pausaVers) + "</div><p><b>Antes de pagar una compra grande (de " + money(C.umbral(state)) + " o más):</b></p><ol>" + T.pausaPreg.map((q) => "<li>" + h(q) + "</li>").join("") + "</ol><p><b>" + h(T.pausaFin) + "</b></p></div>" +
     secAyuda("🧾", "Cada vez que entra o sale plata", "<p>Toque Compré, Vendí, Gasté o Retroventa y responda una pregunta por pantalla. Lo que usted saca para la casa va como «Sueldo mío», así no se mezcla la plata de la casa con la del negocio.</p>") +
     secAyuda("📦", "Código del bien", "<p>Placa en carros y motos; en oro O-001, O-002…; en relojes R-001…; en lo demás X-001… (la app los pone sola).</p>" +
