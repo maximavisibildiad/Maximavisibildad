@@ -89,7 +89,9 @@
     const utilidad = fechaCierre == null ? null : recibi - pague - gastos;
     const dias = bien.fechaEntrada ? diasEntre(bien.fechaEntrada, fechaCierre || hoy) : null;
     const corto = utilidad != null && dias != null && dias < 7;
-    const rinde = utilidad == null || pague <= 0 || corto ? null : (utilidad / pague / Math.max(dias == null ? 0 : dias, 1)) * 30;
+    // El rendimiento se mide contra el costo total (lo pagado más los gastos del bien).
+    const costo = pague + gastos;
+    const rinde = utilidad == null || costo <= 0 || corto ? null : (utilidad / costo / Math.max(dias == null ? 0 : dias, 1)) * 30;
     const rindeTxt = corto ? "Vendido en " + dias + (dias === 1 ? " día" : " días") : "";
     const aviso = dias != null && estado === "En inventario" && dias > 60 ? "Quieto más de 60 días" : "";
     return {
@@ -121,8 +123,12 @@
     if (tasa >= 0.8 * tope) return "AMARILLO";
     return "VERDE";
   }
-  function retroCalc(codigo, r, bienesC, tope, hoy) {
-    const tasa = tasaAnual(r.leDi, r.recompra, r.fecha, r.vence);
+  // Suma de las prórrogas vigentes (no anuladas) cobradas en una retroventa: cuentan como parte de lo que recibe.
+  function prorrogasDe(codigo, movs) {
+    return lista(movs).filter((m) => m.codigo === codigo && m.que === "Me pagaron prórroga").reduce((a, m) => a + num(m.valor), 0);
+  }
+  function retroCalc(codigo, r, bienesC, tope, hoy, movs) {
+    const tasa = tasaAnual(r.leDi, num(r.recompra) + prorrogasDe(codigo, movs), r.fecha, r.vence);
     const b = bienesC[codigo];
     const estado = b ? b.estado : "Falta en Bienes";
     const diasVencer = r.vence && estado === "En retroventa" ? diasEntre(hoy, r.vence) : null;
@@ -133,7 +139,7 @@
   function retroventasCalc(state, bienesC, hoy) {
     const tope = state.config ? state.config.topeTasaAnual : null;
     const out = {};
-    Object.keys(state.retroventas || {}).forEach((k) => { out[k] = retroCalc(k, state.retroventas[k], bienesC, tope, hoy); });
+    Object.keys(state.retroventas || {}).forEach((k) => { out[k] = retroCalc(k, state.retroventas[k], bienesC, tope, hoy, state.movimientos); });
     return out;
   }
 
@@ -196,9 +202,14 @@
     });
     Object.keys(bienesC).forEach((k) => {
       if (bienesC[k].aviso) add("quietos", "quieto:" + k, "Quieto más de 60 días", k, bienesC[k].dias + " días sin venderse");
+      // Un bien que tiene en inventario sin el nombre o la cédula de quien se lo vendió.
+      const b = state.bienes[k] || {};
+      const sinNombre = !String(b.vendedorNombre || "").trim(), sinCedula = !String(b.vendedorCedula || "").trim();
+      if (bienesC[k].estado === "En inventario" && (sinNombre || sinCedula))
+        add("datosFaltantes", "datos:" + k, "Faltan datos del vendedor", k, "Falta " + (sinNombre && sinCedula ? "el nombre y la cédula" : sinNombre ? "el nombre" : "la cédula") + " de quien se lo vendió");
     });
     comprasSinPausa(state).forEach((m) => add("sinPausa", "pausa:" + m.id, "Compra grande sin pausa", m.codigo || "", fmtPesos(m.valor) + " el " + fmtFecha(m.fecha)));
-    const claves = ["retroVencidas", "retroPorVencer", "retroRojo", "traspasoPendiente", "vehRevisar", "quietos", "sinPausa"];
+    const claves = ["retroVencidas", "retroPorVencer", "retroRojo", "traspasoPendiente", "vehRevisar", "quietos", "datosFaltantes", "sinPausa"];
     const conteos = {};
     claves.forEach((c) => { conteos[c] = items.filter((i) => i.tipo === c).length; });
     const total = claves.reduce((a, c) => a + conteos[c], 0);
@@ -223,7 +234,7 @@
     const gastosNegocio = suma("Gasto del negocio");
     const platQuieta = Object.keys(bienesC).reduce((a, k) => {
       const b = bienesC[k];
-      return a + (b.estado === "En inventario" || b.estado === "En retroventa" ? b.pague : 0);
+      return a + (b.estado === "En inventario" || b.estado === "En retroventa" ? b.pague + b.gastos : 0);
     }, 0);
     const esperada = cajaEsperada(state);
     const cc = state.config && state.config.cajaContada;
@@ -314,7 +325,7 @@
     INGRESOS, EGRESOS, QUE, TIPOS, UMBRAL_DEFECTO, RETRO,
     dia, diasEntre, addDias, mesDe, fmtFecha, fmtPesos, fmtPct,
     esIngreso, entra, sale, lista, listaTodos, diferenciaCaja,
-    bienCalc, bienesCalc, tasaAnual, tasaMensual, semaforo, retroCalc, retroventasCalc, vehiculoCalc, vehiculosCalc,
+    bienCalc, bienesCalc, tasaAnual, tasaMensual, semaforo, prorrogasDe, retroCalc, retroventasCalc, vehiculoCalc, vehiculosCalc,
     umbral, comprasSinPausa, avisos, cajaEsperada, resumenMes, rindePorTipo,
     valorOro, limpiaPlaca, siguienteCodigo, toCSV, tablasCSV,
   };

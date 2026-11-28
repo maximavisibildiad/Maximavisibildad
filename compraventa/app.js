@@ -156,6 +156,18 @@
       async setBien(c, o) { D.bienes[c] = fusiona(D.bienes[c] || {}, o); sync(); },
       async setVeh(c, o) { D.vehiculos[c] = fusiona(D.vehiculos[c] || {}, o); sync(); },
       async setRet(c, o) { D.retroventas[c] = fusiona(D.retroventas[c] || {}, o); sync(); },
+      // Varias rutas en un solo paso (ruta relativa a compraventa/): se aplican todas o ninguna.
+      async multi(p) {
+        Object.keys(p).forEach((ruta) => {
+          const s = ruta.split("/"), val = p[ruta];
+          if (s[0] === "movimientos") {
+            const m = D.movimientos.find((x) => x.id === s[1]);
+            if (m) { if (val === null) delete m[s[2]]; else m[s[2]] = val; }
+          } else if (s.length === 2) { if (val === null) delete D[s[0]][s[1]]; else D[s[0]][s[1]] = limpia(val); }
+          else { const o = D[s[0]][s[1]] = D[s[0]][s[1]] || {}; if (val === null) delete o[s[2]]; else o[s[2]] = val; }
+        });
+        sync();
+      },
       async setConfig(p) {
         Object.keys(p).forEach((k) => {
           const ruta = k.split("/"); let o = D.config;
@@ -204,6 +216,7 @@
       setBien(c, o) { return R("bienes/" + c).update(limpia(o)); },
       setVeh(c, o) { return R("vehiculos/" + c).update(limpia(o)); },
       setRet(c, o) { return R("retroventas/" + c).update(limpia(o)); },
+      multi(p) { const o = {}; Object.keys(p).forEach((k) => { o["compraventa/" + k] = p[k]; }); return db.ref().update(o); },
       setConfig(p) { return R("config").update(p); },
       addFoto(c, f) { if (!fotoOk(f.data)) return Promise.reject(new Error("foto")); return db.ref("compraventa_fotos/" + c).push().set(f); },
       async fotos(c) {
@@ -215,7 +228,7 @@
   }
 
   // ---------- navegación ----------
-  const LIVE = new Set(["inicio", "comovoy", "miscosas", "ficha", "avisos"]);
+  const LIVE = new Set(["inicio", "comovoy", "miscosas", "ficha", "avisos", "anotado"]);
   function go(name, opts) {
     opts = opts || {};
     if (opts.reset) { stack = []; ctx = {}; if (opts.nuevoDraft !== false) draft = nuevoDraft("Compra"); }
@@ -258,6 +271,14 @@
   });
 
   // ---------- ventana propia (nunca alert ni confirm) ----------
+  // Aviso corto que se quita solo (no usa alert).
+  function toast(t) {
+    const o = document.getElementById("toast"); if (o) o.remove();
+    const d = document.createElement("div");
+    d.id = "toast"; d.className = "toast"; d.setAttribute("role", "status"); d.textContent = t;
+    document.body.appendChild(d);
+    setTimeout(() => d.remove(), 2800);
+  }
   function cierraModal() { const m = document.getElementById("modal"); if (m) m.remove(); }
   function modal(titulo, texto, botones) {
     cierraModal();
@@ -310,6 +331,9 @@
     if (f.t === "opc") {
       return '<div class="f"><div class="lbl">' + h(f.label) + '</div><div class="seg' + (f.cols ? " c" + f.cols : "") + '">' +
         f.opts.map((o) => '<button type="button" class="' + (String(v) === String(o) ? "on" : "") + '" data-act="opc" data-k="' + f.k + '" data-v="' + h(o) + '">' + h(o) + "</button>").join("") + "</div></div>";
+    }
+    if (f.t === "ro") {
+      return '<div class="f"><div class="lbl">' + h(f.label) + "</div>" + pistaHTML(f) + '<div class="caja gris">' + h(f.fmt ? f.fmt(v) : v) + "</div></div>";
     }
     let tipo = "text", extra = "", val = v == null ? "" : v;
     if (f.t === "num") { extra = ' inputmode="numeric" data-num="1" class="dinero"'; val = fmtDigits(v); }
@@ -389,7 +413,7 @@
           '<div class="cajalbl" style="opacity:.75;margin-top:4px">Según lo que usted ha anotado. El viernes cuéntela en ¿Cómo voy?</div>' +
           (C.cajaEsperada(state) < 0 ? '<div class="cajalbl">Según lo anotado, la caja quedó en menos. Revise en Ajustes cuánta plata tenía al empezar.</div>' : "")) + "</div>";
     const hoyN = C.lista(state.movimientos).filter((m) => m.fecha === HOY).length;
-    if (hoyN > 0) x += '<button class="hoyl" data-go="hoy">Hoy anotó ' + hoyN + (hoyN === 1 ? " cosa" : " cosas") + ' · <u>Ver</u></button>';
+    if (hoyN > 0) x += '<button class="hoyl" data-act="verAnotado">Hoy anotó ' + hoyN + (hoyN === 1 ? " cosa" : " cosas") + ' · <u>Ver</u></button>';
     if (state.config.cajaInicial == null && !DEMO)
       x += '<button class="aviso oro" data-go="ajustes"><span class="ic">⚠</span> Falta anotar cuánta plata en efectivo tenía al empezar. Toque aquí.</button>';
     if (a.total > 0)
@@ -401,17 +425,30 @@
     x += tecla("c-gaste", 'data-go="g-donde"', "🧾", "Gasté", "Arreglos, el local o la casa");
     x += tecla("c-retro", 'data-go="rv-menu"', "🔁", "Retroventa", "Nueva, prórroga o recompra", true);
     x += '<div class="fila"><button class="claro cuadro" data-go="comovoy"><span class="ic">📊</span> ¿Cómo voy?</button><button class="claro cuadro" data-go="miscosas"><span class="ic">📦</span> Mis cosas</button></div>';
+    x += '<button class="claro" data-act="verAnotado"><span class="ic">🧾</span> Lo que he anotado</button>';
     x += '<button class="claro" data-go="ayuda"><span class="ic">❓</span> ¿Cómo se usa?</button>';
     return x;
   };
 
-  // --- lo anotado hoy ---
-  SCREENS.hoy = () => {
-    const ms = C.lista(state.movimientos).filter((m) => m.fecha === HOY);
-    return "<h1>Lo que anotó hoy</h1>" + (ms.length ? ms.map((m) => {
-      const abre = m.codigo && state.bienes[m.codigo];
-      return '<button class="tarjeta btn" ' + (abre ? 'data-act="ficha" data-arg="' + h(m.codigo) + '"' : "") + '><div class="t">' + h(m.que) + (m.codigo ? " · " + h(m.codigo) : "") + '</div><div class="s">' + h(money(m.valor)) + " · " + h(m.medio || "") + (m.nota ? " · " + h(m.nota) : "") + "</div></button>";
-    }).join("") : '<div class="caja gris">Hoy todavía no ha anotado nada.</div>');
+  // --- lo que he anotado (por día; se puede corregir o anular cualquier movimiento, también los del negocio y el sueldo) ---
+  const DIAS_ES = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+  const MESES_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+  const tarjetaMov = (m, conCodigo) => {
+    const tach = m.anulado ? ' style="text-decoration:line-through"' : "";
+    const ficha = conCodigo && m.codigo && state.bienes[m.codigo];
+    return '<div class="tarjeta' + (m.anulado ? " anulado" : "") + '"><div class="t"' + tach + ">" + h(m.que) + (conCodigo && m.codigo ? " · " + h(m.codigo) : "") + " · " + h(money(m.valor)) + (m.anulado ? ' <span class="tag">Anulado</span>' : "") + '</div><div class="s"' + tach + ">" + h(C.fmtFecha(m.fecha)) + " · " + h(m.medio || "") + (m.nota ? " · " + h(m.nota) : "") + (m.editado ? " · corregido" : "") + "</div>" +
+      (m.anulado ? "" : '<div class="fila"><button class="claro" data-act="edMov" data-arg="' + h(m.id) + '">Corregir</button><button class="claro" data-act="anular" data-arg="' + h(m.id) + '">Anular</button></div>') +
+      (ficha ? '<button class="claro" data-act="ficha" data-arg="' + h(m.codigo) + '">Ver ' + h(m.codigo) + "</button>" : "") + "</div>";
+  };
+  SCREENS.anotado = () => {
+    const dia = ctx.dia || HOY;
+    const ms = C.listaTodos(state.movimientos).filter((m) => m.fecha === dia).sort((a, b) => (Number(b.creado) || 0) - (Number(a.creado) || 0));
+    const d = new Date(dia + "T12:00:00");
+    const txt = DIAS_ES[d.getDay()].replace(/^./, (c) => c.toUpperCase()) + " " + d.getDate() + " de " + MESES_ES[d.getMonth()] + (dia === HOY ? " (hoy)" : "");
+    return "<h1>Lo que he anotado</h1>" +
+      '<div class="top"><button class="chico claro" data-act="dia" data-arg="-1" aria-label="Día anterior"><span class="ic">◀</span></button><div class="lbl" style="margin:0;text-align:center">' + h(txt) + '</div><button class="chico claro" data-act="dia" data-arg="1" aria-label="Día siguiente"' + (dia >= HOY ? " disabled" : "") + '><span class="ic">▶</span></button></div>' +
+      (ms.length ? ms.map((m) => tarjetaMov(m, true)).join("") : '<div class="caja gris">' + (dia === HOY ? "Hoy todavía no ha anotado nada." : "Ese día no anotó nada.") + "</div>") +
+      (dia !== HOY ? '<button class="claro" data-act="dia" data-arg="hoy">Volver a hoy</button>' : "") + '<div class="err" id="err"></div>';
   };
 
   // --- avisos ---
@@ -481,10 +518,10 @@
       x += '<button class="claro" data-act="usarRef">Usar el valor de referencia: ' + money(refOro(draft)) + "</button>";
     return pagina(retro ? "¿Cuánto le da?" : "¿Cuánto pagó?", x + sig("cValorNext", "Siguiente →"));
   };
-  SCREENS.pausa = () => pagina("Antes de pagar", '<div class="pausa"><div class="grande">' + h(T.pausaTitulo) + "</div><div>" + h(T.pausaVers) + "</div>" +
+  SCREENS.pausa = () => { const retro = draft.modalidad === "Retroventa"; return pagina("Antes de pagar", '<div class="pausa"><div class="grande">' + h(T.pausaTitulo) + "</div><div>" + h(T.pausaVers) + "</div>" +
     '<p><b>' + h(T.pausaAntes) + "</b></p><ol>" + T.pausaPreg.map((q) => "<li>" + h(q) + "</li>").join("") + "</ol><p><b>" + h(T.pausaFin) + "</b></p></div>" +
     sig("pausaSi", "Sí, estoy en paz") + sig("pausaNo", "Mejor espero", "gris") +
-    avisoCaja(draft.valor, "Esta compra") + '<p class="muted">Compra de ' + h(money(draft.valor)) + ". " + h(T.lucas) + "</p>");
+    avisoCaja(draft.valor, retro ? "Esta plata que va a dar" : "Esta compra") + '<p class="muted">' + (retro ? "Retroventa de " : "Compra de ") + h(money(draft.valor)) + ". " + h(T.lucas) + "</p>"); };
   SCREENS.espero = () => "<h1>Muy bien. Se espera.</h1>" + verso(T.salmo) + '<p class="sub">No se guardó nada. El negocio que es, espera.</p>' + sig("inicio", "Volver al inicio", "marron");
   SCREENS["c-vendedor"] = () => pagina("¿Quién se lo vendió?", camposHTML([
     { k: "vendedorNombre", label: "Nombre completo", t: "text" },
@@ -496,7 +533,7 @@
       '<div class="foto-btn"><button class="claro" type="button"><span class="ic">📷</span> ' + (draft.fotos[tipo] ? "Tomar otra" : "Tomar foto") + '</button><input type="file" accept="image/*" capture="environment" data-foto="' + tipo + '"></div></div>';
     const completo = draft.fotos.bien && draft.fotos.cedula;
     return pagina("Fotos", sl("bien", "Foto de lo que compró") + sl("cedula", "Foto de la cédula de quien vende") +
-      '<div id="fotoMsg" class="muted"></div>' + sig("cFotosNext", completo ? "Siguiente →" : "Saltar por ahora (queda un aviso)", completo ? "verde" : "gris"));
+      '<div id="fotoMsg" class="muted"></div>' + sig("cFotosNext", completo ? "Siguiente →" : "Saltar por ahora (lo completa después desde la ficha)", completo ? "verde" : "gris"));
   };
   SCREENS["c-medio"] = () => pagina("¿Cómo pagó?", medioBtns("cMedio"), draft.modalidad === "Retroventa" ? "El dinero que le da a la persona." : "");
   const COLOR_MEDIO = { cMedio: "c-compre", vMedio: "c-vendi", gMedio: "c-gaste", rvMedio: "c-retro" };
@@ -514,7 +551,16 @@
     camposHTML(camposPapeles, draft.veh = draft.veh || {}) + sig("cPapelesNext", "Siguiente →") + sig("cPapelesNext", "Lo lleno después", "gris"));
   // --- gastos aparte de la compra (solo carro o moto comprado) y precio de venta objetivo ---
   const GASTOS_COMPRA = [["gImpuestos", "Impuestos"], ["gTramite", "Gastos de trámite"], ["gLavada", "Lavada"], ["gMecanica", "Mecánica"], ["gComision", "Comisión"]];
-  const gastosCompra = (d) => GASTOS_COMPRA.map((g) => [g[1], Number((d.gastos || {})[g[0]]) || 0]).filter((g) => g[1] > 0);
+  // Cada gasto es [nombre, valor, clave]; el medio de pago (Efectivo o Transferencia) se guarda por gasto en draft.gMedios[clave].
+  const gastosCompra = (d) => GASTOS_COMPRA.map((g) => [g[1], Number((d.gastos || {})[g[0]]) || 0, g[0]]).filter((g) => g[1] > 0);
+  const medioDe = (d, clave) => (d.gMedios || {})[clave];
+  const sinMedio = (d) => gastosCompra(d).filter((g) => !medioDe(d, g[2]));
+  const mediosBox = (d) => {
+    const gs = gastosCompra(d);
+    if (!gs.length) return "";
+    return '<section class="grupo"><h2 class="gt">¿Cómo pagó cada uno?</h2>' + gs.map((g) => '<div class="f"><div class="lbl">' + h(g[0]) + ": " + h(money(g[1])) + '</div><div class="seg">' +
+      ["Efectivo", "Transferencia"].map((m) => '<button type="button" class="' + (medioDe(d, g[2]) === m ? "on" : "") + '" data-act="gMedioDe" data-arg="' + g[2] + "|" + m + '">' + m + "</button>").join("") + "</div></div>").join("") + "</section>";
+  };
   const totalGastos = (d) => gastosCompra(d).reduce((a, g) => a + g[1], 0);
   const costoTotal = (d) => (Number(d.valor) || 0) + totalGastos(d);
   const totalBox = (d) => '<div class="caja verde"><span class="gr">Costo total: ' + h(money(costoTotal(d))) + '</span><span style="display:block;font-weight:400">Compra ' + h(money(Number(d.valor) || 0)) + " + gastos " + h(money(totalGastos(d))) + "</span></div>";
@@ -528,11 +574,15 @@
       (max ? linea("Si lo vende en", max) : "") + (min && min !== max ? linea("Si lo deja en", min) : "") +
       (min && max && max > min ? "<div>Margen para negociar: " + h(money(max - min)) + "</div>" : "") + "</div>";
   }
-  SCREENS["c-gastos"] = () => pagina("¿Pagó algo más por este vehículo?",
-    camposHTML(GASTOS_COMPRA.map((g) => ({ g: "Lo que pagó aparte", k: g[0], label: g[1], t: "num" })), draft.gastos = draft.gastos || {}) +
-    '<div id="totalBox">' + totalBox(draft) + "</div>" + sig("cGastosNext", "Siguiente →") + sig("cGastosNada", "No pagué nada más", "gris"), "Deje vacío lo que no pagó. Se suma al valor de la compra.");
-  ONINPUT["c-gastos"] = () => { readCur(); const e = $("#totalBox"); if (e) e.innerHTML = totalBox(draft); };
-  SCREENS["c-gmedio"] = () => pagina("¿Cómo pagó estos gastos?", medioBtns("cGMedio"), "Gastos: " + money(totalGastos(draft)));
+  SCREENS["c-gastos"] = () => {
+    const debe = Number((draft.veh || {}).debeImpuestos) || 0;
+    draft.gMedios = draft.gMedios || {};
+    return pagina("¿Pagó algo más por este vehículo?",
+      (debe > 0 ? '<div class="caja amar">En papeles anotó que debe ' + h(money(debe)) + '. ¿Ya los pagó?<button type="button" class="claro" data-act="impYaPagados">Sí, ya pagué ' + h(money(debe)) + " de impuestos</button></div>" : "") +
+      camposHTML(GASTOS_COMPRA.map((g) => ({ g: "Lo que pagó aparte", k: g[0], label: g[0] === "gImpuestos" ? "Impuestos que ya pagó" : g[1], t: "num" })), draft.gastos = draft.gastos || {}) +
+      '<div id="mediosBox">' + mediosBox(draft) + '</div><div id="totalBox">' + totalBox(draft) + "</div>" + sig("cGastosNext", "Siguiente →") + sig("cGastosNada", "No pagué nada más", "gris"), "Deje vacío lo que no pagó. Se suma al valor de la compra.");
+  };
+  ONINPUT["c-gastos"] = () => { readCur(); const e = $("#totalBox"); if (e) e.innerHTML = totalBox(draft); const m = $("#mediosBox"); if (m) m.innerHTML = mediosBox(draft); };
   SCREENS["c-precio"] = () => pagina("¿En cuánto lo quiere vender?",
     camposHTML([{ g: "Precio de venta", k: "precioMax", label: "Lo ofrezco en (máximo)", t: "num" }, { g: "Precio de venta", k: "precioMin", label: "No lo dejo en menos de (mínimo)", t: "num" }], draft) +
     '<div id="margenBox">' + margenBox(costoTotal(draft), draft.precioMin, draft.precioMax) + "</div>" + sig("cPrecioNext", "Siguiente →") + sig("cPrecioDespues", "Lo pongo después", "gris"), "Así sabe hasta dónde puede negociar.");
@@ -589,12 +639,13 @@
     if (!d.fotos.bien) falta.push("foto del bien");
     if (!d.fotos.cedula) falta.push("foto de la cédula");
     const fl = (x) => x || "(falta)";
-    const filas = [["Qué es", d.tipo + (esVeh(d.tipo) ? " " + d.placa : ""), "c-desc"], ["Detalle", descText(d), "c-desc"], [retro ? "Le da" : "Pagó", money(d.valor), "c-valor"]];
+    const filas = [["Qué es", d.tipo + (esVeh(d.tipo) ? " " + d.placa : ""), "c-tipo"], ["Detalle", descText(d), "c-desc"], [retro ? "Le da" : "Pagó", money(d.valor), "c-valor"]];
     if (retro) filas.push(["Le devuelven", money(d.recompra), "r-recompra"], ["Vence", C.fmtFecha(d.vence), "r-vence"]);
     filas.push(["Pagó con", d.medio, "c-medio"]);
     if (!retro && esVeh(d.tipo)) {
-      gastosCompra(d).forEach((g) => filas.push([g[0], money(g[1]), "c-gastos"]));
-      if (totalGastos(d) > 0) filas.push(["Gastos pagados con", fl(d.gMedio), "c-gmedio"], ["Costo total", money(costoTotal(d)), "c-gastos"]);
+      filas.push(["Gastos aparte", totalGastos(d) > 0 ? money(totalGastos(d)) : "Ninguno", "c-gastos"]);
+      gastosCompra(d).forEach((g) => filas.push([g[0] + " (" + (medioDe(d, g[2]) ? medioDe(d, g[2]).toLowerCase() : "falta cómo pagó") + ")", money(g[1]), "c-gastos"]));
+      if (totalGastos(d) > 0) filas.push(["Costo total", money(costoTotal(d)), "c-gastos"]);
     }
     if (!retro) filas.push(["Precio máximo", d.precioMax ? money(d.precioMax) : "Sin poner", "c-precio"], ["Precio mínimo", d.precioMin ? money(d.precioMin) : "Sin poner", "c-precio"]);
     filas.push(["Vendedor", fl(d.vendedorNombre), "c-vendedor"], ["Cédula", fl(d.vendedorCedula), "c-vendedor"],
@@ -608,10 +659,10 @@
       extra += tasaBox(d.valor, d.recompra, f, d.vence);
       rojo = C.semaforo(C.tasaAnual(d.valor, d.recompra, f, d.vence), state.config.topeTasaAnual) === "ROJO";
     }
-    const efectivo = (d.medio === "Efectivo" ? Number(d.valor) : 0) + (!retro && d.gMedio === "Efectivo" ? totalGastos(d) : 0);
+    const efectivo = (d.medio === "Efectivo" ? Number(d.valor) : 0) + (!retro && esVeh(d.tipo) ? gastosCompra(d).filter((g) => medioDe(d, g[2]) === "Efectivo").reduce((a, g) => a + g[1], 0) : 0);
     if (efectivo > 0) extra += avisoCaja(efectivo, "Lo que paga en efectivo");
-    if (!retro && totalGastos(d) > 0 && !d.gMedio) falta.push("cómo pagó los gastos");
-    if (falta.length) extra += '<div class="caja amar">Falta: ' + h(falta.join(", ")) + ".<br>Quedará anotado como pendiente.</div>";
+    if (!retro && esVeh(d.tipo) && sinMedio(d).length) falta.push("cómo pagó los gastos");
+    if (falta.length) extra += '<div class="caja amar">Falta: ' + h(falta.join(", ")) + ".<br>Lo que falta se ve en la ficha del bien.</div>";
     return confirmaPagina(filas, extra, rojo ? sig("noFirmar", "No firmar todavía", "marron") + sig("abogadoPantalla", "El abogado ya lo aprobó", "claro") : sig("guardarCompra", GUARDAR));
   };
   SCREENS["r-abogado"] = () => pagina("¿El abogado ya lo aprobó?", tasaBox(draft.valor, draft.recompra, fechaMov() || HOY, draft.vence) + verso(T.usura) +
@@ -627,12 +678,17 @@
     return Object.keys(bc).map((k) => bc[k]).filter((b) => ok(b) && (!q || (b.codigo + " " + b.descripcion + " " + b.tipo).toLowerCase().includes(q)))
       .sort((a, b) => (b.dias || 0) - (a.dias || 0));
   }
-  const buscador = () => '<div class="buscar"><span class="ic">🔍</span><input name="q" placeholder="Buscar por placa o nombre" value="' + h(ctx.q || "") + '" autocomplete="off" aria-label="Buscar por placa o nombre"></div>';
+  const buscador = (ph) => '<div class="buscar"><span class="ic">🔍</span><input name="q" placeholder="' + h(ph || "Buscar por placa o nombre") + '" value="' + h(ctx.q || "") + '" autocomplete="off" aria-label="' + h(ph || "Buscar por placa o nombre") + '"></div>';
+  // «Le costó» es la compra más los gastos; si tiene precio de venta, se muestra el máximo.
+  const costoTarjeta = (b) => {
+    const x = state.bienes[b.codigo] || {};
+    return (b.modalidad === "Retroventa" ? "Le dio " + money(b.pague) : "Le costó " + money(b.pague + b.gastos)) + (x.precioMax ? " · lo ofrece en " + money(x.precioMax) : "");
+  };
   function tarjetasBienes(lista, act) {
     if (!lista.length) return '<div class="caja gris">No hay nada que mostrar.</div>';
     const hace = (d) => (d == null ? "" : d === 0 ? " · hoy" : " · hace " + d + (d === 1 ? " día" : " días"));
     return lista.map((b) => '<button class="tarjeta btn bien" data-act="' + act + '" data-arg="' + h(b.codigo) + '"><span class="ic tipo">' + (ICONO[b.tipo] || "") + '</span><span class="cuerpo"><span class="t">' + h(b.codigo) + " · " + h(b.tipo) +
-      '</span><span class="nom">' + h(b.descripcion) + '</span><span class="s">Pagó ' + h(money(b.pague)) + h(hace(b.dias)) + " · " + h(b.estado) + '</span></span><span class="ic ir">▶</span></button>').join("");
+      '</span><span class="nom">' + h(b.descripcion) + '</span><span class="s">' + h(costoTarjeta(b)) + h(hace(b.dias)) + " · " + h(b.estado) + '</span></span><span class="ic ir">▶</span></button>').join("");
   }
   SCREENS["v-lista"] = () => "<h1>¿Qué vendió?</h1>" + '' + buscador() + '<div id="lista">' +
     tarjetasBienes(listaBienes("venta", ctx.q), "vPick") + "</div>";
@@ -640,13 +696,22 @@
   const retroVencida = (k) => { const r = state.retroventas[k], b = state.bienes[k]; return b && r && r.vence && r.vence < HOY && C.bienCalc(k, b, state.movimientos, HOY).estado === "En retroventa" ? r : null; };
   SCREENS["v-plazo"] = () => { const r = retroVencida(ctx.codigo) || {}; return pagina("Antes de vender", '<div class="caja amar">El plazo de recompra de ' + h(r.persona || "la persona") + " venció el " + h(C.fmtFecha(r.vence)) + ". Confirme con el abogado antes de vender.</div>" +
     sig("vPlazoSi", "Seguir con la venta", "verde") + sig("atras", "Volver", "gris"), ctx.codigo + " · " + (state.bienes[ctx.codigo] || {}).descripcion); };
+  const costoDe = (k) => { const c = C.bienCalc(k, state.bienes[k] || {}, state.movimientos, HOY); return c.pague + c.gastos; };
+  // Lo que falta recuperar: lo que le costó menos lo que ya le pagaron por ese bien (por ejemplo prórrogas de una retroventa).
+  const netoDe = (k) => { const c = C.bienCalc(k, state.bienes[k] || {}, state.movimientos, HOY); return c.pague + c.gastos - c.recibi; };
   const rangoVenta = (k) => {
     const b = state.bienes[k] || {};
-    if (!b.precioMin && !b.precioMax) return "";
-    const c = C.bienCalc(k, b, state.movimientos, HOY);
-    return '<div class="caja gris">Le costó ' + h(money(c.pague + c.gastos)) + "." + (b.precioMax ? "<br>Lo ofrecía en " + h(money(b.precioMax)) + "." : "") + (b.precioMin ? "<br>Mínimo: " + h(money(b.precioMin)) + "." : "") + "</div>";
+    return '<div class="caja gris">Le costó (compra + gastos): ' + h(money(costoDe(k))) + "." + (b.precioMax ? "<br>Lo ofrecía en " + h(money(b.precioMax)) + "." : "") + (b.precioMin ? "<br>Mínimo: " + h(money(b.precioMin)) + "." : "") + "</div>";
   };
-  SCREENS["v-valor"] = () => pagina("¿Cuánto le pagaron?", rangoVenta(ctx.codigo) + camposHTML([{ k: "valor", label: "Valor de la venta", t: "num" }], ctx.v = ctx.v || {}) + sig("vValorNext", "Siguiente →"), ctx.codigo + " · " + (state.bienes[ctx.codigo] || {}).descripcion);
+  // Lo que ganaría o perdería con el valor que va escribiendo, contra lo que le costó.
+  const gananciaBox = (k, valor) => {
+    valor = Number(valor) || 0;
+    if (!valor) return "";
+    const costo = costoDe(k), neto = netoDe(k), g = valor - neto;
+    return '<div class="caja ' + (g >= 0 ? "verde" : "rojo") + '"><span class="gr">' + (g >= 0 ? "Ganaría " + h(money(g)) : "Perdería " + h(money(-g))) + "</span>Vendiéndolo en " + h(money(valor)) + ". Le costó " + h(money(costo)) + "." + (costo !== neto ? " Ya le habían pagado " + h(money(costo - neto)) + "." : "") + "</div>";
+  };
+  SCREENS["v-valor"] = () => pagina("¿Cuánto le pagaron?", rangoVenta(ctx.codigo) + camposHTML([{ k: "valor", label: "Valor de la venta", t: "num" }], ctx.v = ctx.v || {}) + '<div id="gananciaBox">' + gananciaBox(ctx.codigo, ctx.v.valor) + "</div>" + sig("vValorNext", "Siguiente →"), ctx.codigo + " · " + (state.bienes[ctx.codigo] || {}).descripcion);
+  ONINPUT["v-valor"] = () => { readCur(); const e = $("#gananciaBox"); if (e) e.innerHTML = gananciaBox(ctx.codigo, ctx.v.valor); };
   SCREENS["v-medio"] = () => pagina("¿Cómo le pagaron?", medioBtns("vMedio"));
   SCREENS["v-traspaso"] = () => pagina("¿Ya quedó radicado el traspaso?", '<p class="sub">Antes de entregar un vehículo, el traspaso debe estar firmado y radicado.</p>' +
     sig("vTras", "Sí, ya está radicado", "verde") + '<button class="claro" data-act="vTrasNo">No todavía</button>');
@@ -656,6 +721,8 @@
     if (esVeh(b.tipo)) filas.push(["Traspaso radicado", ctx.traspaso === true ? "Sí" : ctx.traspaso === false ? "No todavía" : "(falta)", "v-traspaso"]);
     let extra = "";
     if (b.precioMin && Number(ctx.v.valor) < b.precioMin) extra += '<div class="caja amar">Lo está vendiendo por debajo del mínimo que se puso (' + h(money(b.precioMin)) + ").</div>";
+    const netoV = netoDe(ctx.codigo);
+    if (Number(ctx.v.valor) < netoV) extra += '<div class="caja amar">Con esta venta pierde plata: le faltan ' + h(money(netoV - Number(ctx.v.valor))) + " para recuperar lo que le costó.</div>";
     if (esVeh(b.tipo) && ctx.traspaso === false) extra += '<div class="caja rojo">' + h(T.sinTraspaso) + "</div>";
     return confirmaPagina(filas, extra, sig("vGuardar", GUARDAR));
   };
@@ -686,14 +753,20 @@
     '<button class="gigante c-retro alto" data-act="rvNueva"><span class="ic">🆕</span> Nueva retroventa</button>' +
     '<button class="gigante c-retro alto" data-act="rvTipo" data-arg="prorroga"><span class="ic">📆</span> Me pagaron prórroga</button>' +
     '<button class="gigante c-retro alto" data-act="rvTipo" data-arg="recompra"><span class="ic">✅</span> Me la recompraron</button>');
-  SCREENS["rv-lista"] = () => {
-    const bc = C.bienesCalc(state, HOY), rc = C.retroventasCalc(state, bc, HOY);
-    const ks = Object.keys(rc).filter((k) => rc[k].estado === "En retroventa");
-    return "<h1>¿Cuál contrato?</h1>" + (ks.length ? ks.map((k) => {
+  // Contratos abiertos: los que vencen primero (y los ya vencidos) salen arriba; se busca por nombre, cédula o código.
+  const tarjetasRetros = (q) => {
+    const rc = C.retroventasCalc(state, C.bienesCalc(state, HOY), HOY);
+    q = (q || "").toLowerCase();
+    const ks = Object.keys(rc).filter((k) => rc[k].estado === "En retroventa" && (!q || [k, rc[k].persona, rc[k].cedula].join(" ").toLowerCase().includes(q)))
+      .sort((a, b) => String(rc[a].vence || "9999-99-99").localeCompare(String(rc[b].vence || "9999-99-99")));
+    if (!ks.length) return '<div class="caja gris">' + (q ? "No hay contratos con ese nombre, cédula o código." : "No hay retroventas abiertas.") + "</div>";
+    return ks.map((k) => {
       const r = rc[k];
       return '<button class="tarjeta btn" data-act="rvPick" data-arg="' + h(k) + '"><div class="t">' + h(k) + " · " + h(r.persona || "") + '</div><div class="s">Le dio ' + h(money(r.leDi)) + " · recompra " + h(money(r.recompra)) + "<br>Vence " + h(C.fmtFecha(r.vence)) + (r.aviso ? " · " + h(r.aviso) : "") + "</div></button>";
-    }).join("") : '<div class="caja gris">No hay retroventas abiertas.</div>');
+    }).join("");
   };
+  SCREENS["rv-lista"] = () => "<h1>¿Cuál contrato?</h1>" + buscador("Buscar por nombre, cédula o código") + '<div id="lista">' + tarjetasRetros(ctx.q) + "</div>";
+  ONINPUT["rv-lista"] = () => { ctx.q = $("[name=q]").value; $("#lista").innerHTML = tarjetasRetros(ctx.q); };
   SCREENS["rv-valor"] = () => pagina(ctx.rvTipo === "prorroga" ? "¿Cuánto pagaron por la prórroga?" : "¿Cuánto pagaron por recomprarla?", camposHTML([{ k: "valor", label: "Valor", t: "num" }], ctx.v) + sig("rvValorNext", "Siguiente →"), rvSub());
   SCREENS["rv-medio"] = () => pagina("¿Cómo le pagaron?", medioBtns("rvMedio"), rvSub());
   SCREENS["rv-fecha"] = () => pagina("¿Hasta qué fecha quedó?", camposHTML([{ k: "vence", label: "Nueva fecha de vencimiento", t: "date" }], ctx.v) +
@@ -727,6 +800,7 @@
     x += "<h2>Avisos</h2>";
     x += a.items.length ? a.items.map(avisoHTML).join("") : '<div class="caja verde">Sin avisos.</div>';
     x += '<div class="err" id="err"></div>';
+    x += '<button class="claro" data-act="verAnotado"><span class="ic">🧾</span> Lo que he anotado</button>';
     x += '<button class="claro" data-go="caja"><span class="ic">💵</span> Contar la caja</button>';
     x += '<button class="claro" data-act="descargar"><span class="ic">⬇</span> Descargar para el contador</button><div class="muted" id="dlMsg"></div>';
     return x + verso(T.ovejas);
@@ -763,7 +837,8 @@
       f("Recibió por la venta", c.fechaCierre == null && !(c.recibi > 0) ? "Aún no" : money(c.recibi)) + (c.utilidad != null ? f("Ganancia", money(c.utilidad)) + f("Rindió al mes", c.rinde == null ? (c.rindeTxt || "—") : pct(c.rinde)) : "") +
       f("Se lo vendió", b.vendedorNombre) + f("Cédula", b.vendedorCedula) + f("Teléfono", b.vendedorTelefono) + "</table></div>";
     if (c.estado === "En inventario" && (b.precioMin || b.precioMax)) x += margenBox(c.pague + c.gastos, b.precioMin, b.precioMax);
-    x += '<button class="claro" data-act="edBien"><span class="ic">✏</span> Corregir datos y precio</button>';
+    if (b.modalidad !== "Retroventa" && c.estado === "En inventario") x += '<button class="claro" data-act="edPrecio"><span class="ic">✏</span> Cambiar el precio</button>';
+    x += '<button class="claro" data-act="edBien"><span class="ic">✏</span> Corregir datos del bien y del vendedor</button>';
     if (c.fechaCierre == null) x += '<button class="claro" data-act="fichaGasto"><span class="ic">➕</span> Agregar un gasto</button>';
     if (v) {
       const vc = C.vehiculoCalc(k, v, C.bienesCalc(state, HOY), HOY);
@@ -773,15 +848,17 @@
         '<button class="claro" data-act="edVeh"><span class="ic">✏</span> Corregir papeles</button>';
     } else if (esVeh(b.tipo)) x += '<button class="claro" data-act="edVeh"><span class="ic">➕</span> Llenar papeles</button>';
     if (rt) {
-      const rc = C.retroCalc(k, rt, C.bienesCalc(state, HOY), state.config.topeTasaAnual, HOY);
-      x += "<h2>Retroventa</h2>" + tasaBox(rt.leDi, rt.recompra, rt.fecha, rt.vence) + '<div class="tarjeta"><table class="resumen">' + f("Persona", rt.persona) + f("Le dio", money(rt.leDi)) + f("Recompra", money(rt.recompra)) + f("Vence", C.fmtFecha(rt.vence)) + f("Aviso", rc.aviso || "Sin aviso") + f("Le avisó al cliente", C.fmtFecha(rt.avisoCliente), "Aún no") + "</table></div>" +
+      const rc = C.retroCalc(k, rt, C.bienesCalc(state, HOY), state.config.topeTasaAnual, HOY, state.movimientos);
+      const pror = C.prorrogasDe(k, state.movimientos);
+      x += "<h2>Retroventa</h2>" + tasaBox(rt.leDi, rt.recompra + pror, rt.fecha, rt.vence) + (pror > 0 ? '<p class="muted">La tasa incluye ' + h(money(pror)) + " de prórrogas que ya le pagaron.</p>" : "") + '<div class="tarjeta"><table class="resumen">' + f("Persona", rt.persona) + f("Le dio", money(rt.leDi)) + f("Recompra", money(rt.recompra)) + f("Vence", C.fmtFecha(rt.vence)) + f("Aviso", rc.aviso || "Sin aviso") + f("Le avisó al cliente", C.fmtFecha(rt.avisoCliente), "Aún no") + "</table></div>" +
         '<button class="claro" data-act="edRet"><span class="ic">✏</span> Corregir retroventa</button>';
+    } else if (b.modalidad === "Retroventa") {
+      x += '<h2>Retroventa</h2><div class="caja amar">Esta retroventa quedó sin los datos del contrato (cuánto le devuelven y hasta cuándo).</div>' +
+        '<button class="verde" data-act="edRet"><span class="ic">➕</span> Completar retroventa</button>';
     }
     x += '<h2>Fotos</h2><div id="fotos" class="muted">Cargando fotos…</div>' +
       '<div class="foto-btn"><button class="claro" type="button"><span class="ic">📷</span> Agregar foto (soporte)</button><input type="file" accept="image/*" capture="environment" data-fotoficha="soporte"></div><div id="fotoMsg" class="muted"></div>';
-    x += "<h2>Movimientos</h2>" + C.listaTodos(state.movimientos).filter((m) => m.codigo === k).sort((a, b2) => a.fecha.localeCompare(b2.fecha)).map((m) =>
-      '<div class="tarjeta' + (m.anulado ? " anulado" : "") + '"><div class="t"' + (m.anulado ? ' style="text-decoration:line-through"' : "") + ">" + h(m.que) + " · " + h(money(m.valor)) + (m.anulado ? ' <span class="tag">Anulado</span>' : "") + '</div><div class="s"' + (m.anulado ? ' style="text-decoration:line-through"' : "") + ">" + h(C.fmtFecha(m.fecha)) + " · " + h(m.medio || "") + (m.nota ? " · " + h(m.nota) : "") + (m.editado ? " · corregido" : "") + "</div>" +
-        (m.anulado ? "" : '<div class="fila"><button class="claro" data-act="edMov" data-arg="' + h(m.id) + '">Corregir</button><button class="claro" data-act="anular" data-arg="' + h(m.id) + '">Anular</button></div>') + "</div>").join("") + '<div class="err" id="err"></div>';
+    x += "<h2>Movimientos</h2>" + C.listaTodos(state.movimientos).filter((m) => m.codigo === k).sort((a, b2) => a.fecha.localeCompare(b2.fecha)).map((m) => tarjetaMov(m, false)).join("") + '<div class="err" id="err"></div>';
     return { html: x, after: () => cargarFotos(k) };
   };
   async function cargarFotos(k) {
@@ -797,8 +874,10 @@
   // --- formulario genérico para correcciones ---
   SCREENS.form = () => {
     const F = ctx.form;
-    return pagina(F.titulo, camposHTML(F.fields, F.vals) + sig("formGuardar", '<span class="ic">✔</span> Guardar los cambios'));
+    return pagina(F.titulo, camposHTML(F.fields, F.vals) + (F.extra ? '<div id="formExtra">' + F.extra(F.vals) + "</div>" : "") + sig("formGuardar", '<span class="ic">✔</span> Guardar los cambios'));
   };
+
+  ONINPUT.form = () => { const F = ctx.form; if (!F || !F.extra) return; readCur(); const e = $("#formExtra"); if (e) e.innerHTML = F.extra(F.vals); };
 
   // --- ajustes y ayuda ---
   SCREENS.ajustes = () => pagina("Ajustes", camposHTML([
@@ -825,14 +904,14 @@
     secAyuda("🚗", "Carro o moto", "<p>Antes de pagar: consultar en el RUNT con la placa y la cédula del vendedor que él sí es el dueño.</p><p>Antes de entregar uno vendido: traspaso firmado y radicado. Se anota la fecha.</p>") +
     secAyuda("🔁", "Retroventa", "<p>«Retroventa (le di plata)» al hacerla; «Me pagaron prórroga» cada vez que pagan para alargar; «Me recompraron» cuando se lo llevan.</p><p>Si prorrogan, se cambia la fecha «Vence».</p>" + verso(T.usura)) +
     secAyuda("💵", "Cada viernes", "<p>Contar la plata en efectivo en ¿Cómo voy? → Contar la caja. Si la diferencia no es cero, algo no se anotó. Se busca esa misma semana.</p>" + verso(T.ovejas)) +
-    secAyuda("⚠", "Cada mañana", "<p>Mirar los avisos: qué vence, qué traspaso falta y qué lleva mucho tiempo quieto.</p>") + verso(T.peso) + verso(T.semana) + verso(T.salmo);
+    secAyuda("⚠", "Cada mañana", "<p>Mirar los avisos: qué vence, qué traspaso falta, qué lleva mucho tiempo quieto y a qué bien le faltan los datos de quien se lo vendió.</p>") + verso(T.peso) + verso(T.semana) + verso(T.salmo);
 
   // ---------- acciones ----------
   async function guardando(fn) {
     err("");
     const btns = $app.querySelectorAll("button"); btns.forEach((b) => (b.disabled = true));
     try { await fn(); }
-    catch (e) { console.warn(e); btns.forEach((b) => (b.disabled = false)); err(e && e.usuario ? e.usuario : "No se pudo guardar. " + (e && e.code === "PERMISSION_DENIED" ? "Esta cuenta no tiene permiso." : "Revise la conexión e intente de nuevo.")); }
+    catch (e) { console.warn(e); btns.forEach((b) => (b.disabled = false)); if (e && e.silencio) return; err(e && e.usuario ? e.usuario : "No se pudo guardar. " + (e && e.code === "PERMISSION_DENIED" ? "Algún dato no es válido. Revíselo." : "Revise la conexión e intente de nuevo.")); }
   }
   const caja = (cls, gr, txt) => '<div class="caja ' + cls + '"><span class="gr">' + gr + "</span>" + txt + "</div>";
   const meta = () => ({ creado: Date.now(), autor: (user && user.email) || "demo" });
@@ -848,7 +927,8 @@
     const linea = c.rinde == null ? h(c.rindeTxt || "En " + c.dias + " días") : "Rindió " + h(pct(c.rinde)) + " al mes en " + h(c.dias) + " días";
     return c.utilidad >= 0 ? caja("verde", "Ganó " + money(c.utilidad), linea) : caja("gris", "Perdió " + money(-c.utilidad), linea);
   }
-  function abrirForm(titulo, fields, vals, guardar) { ctx.form = { titulo, fields, vals, guardar }; go("form"); }
+  // extra(vals) es opcional: devuelve un cuadro que se actualiza mientras escribe (por ejemplo, el margen).
+  function abrirForm(titulo, fields, vals, guardar, extra) { ctx.form = { titulo, fields, vals, guardar, extra }; go("form"); }
   const errDatos = (t) => Object.assign(new Error("datos"), { usuario: t });
   // Pantalla final de un guardado. Con ids de movimientos aparece «Deshacer» mientras no se cambie de pantalla.
   // o: { label, numero, frase, donde, lineas, extra, ids, extraUndo, codigo }.
@@ -892,6 +972,32 @@
     return { nue, cambios: Object.keys(nue).filter((k) => nue[k] !== ant[k]).map((k) => ({ lbl: nombres[k], antes: fm[k](ant[k]), ahora: fm[k](nue[k]) })) };
   }
 
+  // Gastos vivos que se anotaron junto con una compra o retroventa (cada uno guarda el id de esa compra en idCompra).
+  function gastosDeCompra(m) {
+    if (!m || (m.que !== "Compra" && m.que !== C.RETRO)) return [];
+    return C.lista(state.movimientos).filter((g) => g.que === "Gasto del bien" && g.idCompra === m.id);
+  }
+  // ¿Esta prórroga es la última vigente y se sabe la fecha anterior? Entonces anularla devuelve el vencimiento.
+  function prorrogaRestaura(m) {
+    if (m.que !== "Me pagaron prórroga" || !m.venciaAntes) return false;
+    const key = (x) => String(Number(x.creado) || 0).padStart(16, "0") + x.id;
+    return C.lista(state.movimientos).filter((o) => o.codigo === m.codigo && o.que === "Me pagaron prórroga" && o.id !== m.id).every((o) => key(o) < key(m));
+  }
+  function anulaMov(id, conGastos) {
+    return guardando(async () => {
+      const m = state.movimientos.find((x) => x.id === id);
+      if (!m) return;
+      const a = { fecha: HOY, autor: (user && user.email) || "demo" };
+      const up = { ["movimientos/" + id + "/anulado"]: a };
+      if (conGastos) gastosDeCompra(m).forEach((g) => { up["movimientos/" + g.id + "/anulado"] = a; });
+      if (m.que === "Venta" && m.codigo && state.vehiculos[m.codigo] && Object.keys(state.vehiculos[m.codigo]).some((c) => c !== "traspasoRadicado")) up["vehiculos/" + m.codigo + "/traspasoRadicado"] = null;
+      if (state.retroventas[m.codigo] && prorrogaRestaura(m)) up["retroventas/" + m.codigo + "/vence"] = m.venciaAntes;
+      await Store.multi(up);
+    });
+  }
+  // ¿Esta retroventa quedaría pasando el tope? Cuenta las prórrogas ya pagadas.
+  const retroRoja = (k, leDi, recompra, fecha, vence) => C.semaforo(C.tasaAnual(leDi, (Number(recompra) || 0) + C.prorrogasDe(k, state.movimientos), fecha, vence), state.config.topeTasaAnual) === "ROJO";
+
   const ACT = {
     atras() { if (depth > 0) history.back(); else atras(); },
     inicio() {
@@ -911,10 +1017,17 @@
     irA(scr) { readCur(); ctx.desdeConf = true; go(scr); },
     fechaSel(arg) { readCur(); ctx.fechaSel = arg; const y = window.scrollY; render(true); window.scrollTo(0, y); },
     nuevaCompra() { if (!datosListos) return; draft = nuevoDraft("Compra"); ctx = {}; go("c-tipo"); },
-    tipo(t) { draft.tipo = t; go("c-desc"); },
+    tipo(t) {
+      if (ctx.desdeConf) {
+        // Cambiar el tipo desde «¿Está bien así?»: carro y moto comparten datos; en los demás casos se pide todo de nuevo.
+        if (t === draft.tipo || (esVeh(t) && esVeh(draft.tipo))) { draft.tipo = t; return aConfirmar("c-confirmar"); }
+        ["placa", "marca", "linea", "modelo", "gramos", "kilates", "forma", "precioGramo", "referencia", "serie", "cajaPapeles", "descripcion", "codigo", "veh", "gastos", "gMedios", "papelesVisto", "gastosVisto"].forEach((k) => { delete draft[k]; });
+      }
+      draft.tipo = t; go("c-desc");
+    },
     cDescNext() {
       readCur(); const d = draft, t = d.tipo;
-      if (esVeh(t)) { if (!d.placa) return err("Escriba la placa."); d.codigo = C.limpiaPlaca(d.placa); if (d.codigo.length > 12) return err("La placa es muy larga. Revísela."); }
+      if (esVeh(t)) { d.codigo = C.limpiaPlaca(d.placa); if (d.codigo.length < 3) return err("Escriba la placa con letras y números."); if (d.codigo.length > 12) return err("La placa es muy larga. Revísela."); }
       else {
         if (t === "Oro" && !(d.gramos > 0 && d.kilates && d.forma && d.precioGramo > 0)) return err("Falta: gramos, kilates, si es joya o chatarra y el precio del gramo.");
         if (t === "Reloj" && !d.marca) return err("Escriba la marca del reloj.");
@@ -936,7 +1049,13 @@
       }
       if (draft.modalidad === "Retroventa") go("r-recompra"); else pausaOSiguiente();
     },
-    rRecNext() { readCur(); if (!(draft.recompra > 0)) return err("Escriba cuánto le devuelven."); draft.aprobadoAbogado = false; siguiente("r-vence"); },
+    rRecNext() {
+      readCur(); if (!(draft.recompra > 0)) return err("Escriba cuánto le devuelven."); draft.aprobadoAbogado = false;
+      if (draft.recompra <= draft.valor) return modal("¿El valor de recompra está bien?", "Escribió " + money(draft.recompra) + " y le da " + money(draft.valor) + ". Lo normal es que le devuelvan más de lo que da. ¿Está seguro?", [
+        { txt: "Sí, está bien así", cls: "verde", act: "rRecSeguir" }, { txt: "No, corregirlo", cls: "claro", act: "modalSeguir" }]);
+      siguiente("r-vence");
+    },
+    rRecSeguir() { cierraModal(); siguiente("r-vence"); },
     chipFecha(arg, el) { const [b, n] = arg.split("|"); const f = C.addDias(b, +n); readCur(); if (cur === "r-vence") draft.vence = f; else ctx.v.vence = f; render(true); },
     rVenceNext() {
       readCur();
@@ -951,9 +1070,21 @@
     cFotosNext() { siguiente("c-medio"); },
     cMedio(m) { draft.medio = m; siguiente(pasoCompra()); },
     cPapelesNext() { readCur(); draft.papelesVisto = true; siguiente(pasoCompra()); },
-    cGastosNext() { readCur(); draft.gastosVisto = true; if (totalGastos(draft) > 0 && !draft.gMedio) return go("c-gmedio"); siguiente(pasoCompra()); },
-    cGastosNada() { draft.gastos = {}; draft.gMedio = null; draft.gastosVisto = true; siguiente(pasoCompra()); },
-    cGMedio(m) { draft.gMedio = m; siguiente(pasoCompra()); },
+    cGastosNext() {
+      readCur();
+      const f = sinMedio(draft);
+      if (f.length) return err("Falta decir cómo pagó: " + f.map((g) => g[0].toLowerCase()).join(", ") + ".");
+      draft.gastosVisto = true; siguiente(pasoCompra());
+    },
+    gMedioDe(arg) { const [k, m] = arg.split("|"); readCur(); (draft.gMedios = draft.gMedios || {})[k] = m; const e = $("#mediosBox"); if (e) e.innerHTML = mediosBox(draft); },
+    impYaPagados() { readCur(); draft.gastos = draft.gastos || {}; draft.gastos.gImpuestos = Number((draft.veh || {}).debeImpuestos) || null; const y = window.scrollY; render(true); window.scrollTo(0, y); },
+    cGastosNada() {
+      readCur();
+      if (totalGastos(draft) > 0) return modal("¿Quitar los gastos que escribió?", "Escribió " + money(totalGastos(draft)) + " de gastos aparte. Si sigue, se borran de esta compra.", [
+        { txt: "Sí, quitarlos", cls: "marron", act: "cGastosNadaSi" }, { txt: "No, dejarlos", cls: "claro", act: "modalSeguir" }]);
+      ACT.cGastosNadaSi();
+    },
+    cGastosNadaSi() { cierraModal(); draft.gastos = {}; draft.gMedios = {}; draft.gastosVisto = true; siguiente(pasoCompra()); },
     cPrecioNext() { readCur(); const d = draft; if (d.precioMin && d.precioMax && d.precioMin > d.precioMax) return err("El mínimo no puede ser más que el máximo."); d.precioVisto = true; siguiente(pasoCompra()); },
     cPrecioDespues() { draft.precioMin = null; draft.precioMax = null; draft.precioVisto = true; siguiente(pasoCompra()); },
     noFirmar() { inicio(); },
@@ -965,14 +1096,14 @@
       const ef = validaFecha(); if (ef) return err(ef);
       const fecha = fechaMov();
       if (retro && C.diasEntre(fecha, d.vence) <= 0) return err("La fecha de vencimiento debe ser después del día de la retroventa.");
-      if (!retro && esVeh(d.tipo) && totalGastos(d) > 0 && !d.gMedio) return err("Falta decir cómo pagó los gastos. Toque «Gastos pagados con».");
+      if (!retro && esVeh(d.tipo) && sinMedio(d).length) return err("Falta decir cómo pagó los gastos. Toque «Gastos aparte».");
       return guardando(async () => {
         let code = d.codigo;
         const desc = descText(d);
         const bien = { tipo: d.tipo, descripcion: desc, modalidad: d.modalidad, fechaEntrada: fecha, vendedorNombre: d.vendedorNombre || "", vendedorCedula: d.vendedorCedula || "", vendedorTelefono: d.vendedorTelefono || "" };
         if (!retro && d.precioMin > 0) bien.precioMin = Number(d.precioMin);
         if (!retro && d.precioMax > 0) bien.precioMax = Number(d.precioMax);
-        const gastos = !retro && esVeh(d.tipo) && d.gMedio ? gastosCompra(d) : [];
+        const gastos = !retro && esVeh(d.tipo) ? gastosCompra(d) : [];
         // Se crea el bien sin pisar uno existente; los movimientos van solo después de que quede creado.
         // Si el bien anterior quedó anulado por completo (se deshizo), se reutiliza el código.
         // Un fantasma con retroventa vieja solo se reutiliza si la compra nueva también es retroventa (se sobrescribe completa).
@@ -980,7 +1111,8 @@
         const reusable = (c) => esFantasma(c) && (retro || !fantasmaRet[c]);
         let reuso = false;
         let creado = await Store.crearBien(code, bien);
-        if (!creado && reusable(code)) { await Store.setBien(code, bien); creado = true; reuso = true; }
+        // Al reutilizar un código se borran los precios del bien anterior (null los quita; limpia() conserva los null).
+        if (!creado && reusable(code)) { await Store.setBien(code, Object.assign({ precioMin: null, precioMax: null }, bien)); creado = true; reuso = true; }
         if (!creado && !esVeh(d.tipo)) {
           const ocupados = Object.assign({}, state.bienes, fantasmas); ocupados[code] = true;
           code = C.siguienteCodigo(d.tipo, ocupados); d.codigo = code;
@@ -992,14 +1124,18 @@
         const falto = [];
         const intenta = async (nombre, fn) => { try { await fn(); } catch (e) { console.warn(nombre, e); falto.push(nombre); } };
         const ids = [id];
-        for (const g of gastos) await intenta("el gasto de " + g[0].toLowerCase(), async () => { ids.push(await Store.addMov(Object.assign({ fecha, que: "Gasto del bien", codigo: code, valor: g[1], medio: d.gMedio, nota: g[0] }, meta()))); });
+        for (const g of gastos) await intenta("el gasto de " + g[0].toLowerCase(), async () => { ids.push(await Store.addMov(Object.assign({ fecha, que: "Gasto del bien", codigo: code, valor: g[1], medio: medioDe(d, g[2]), nota: g[0], idCompra: id }, meta()))); });
         if (retro) await intenta("los datos de la retroventa", () => Store.setRet(code, limpia({ persona: d.vendedorNombre || "", cedula: d.vendedorCedula || "", telefono: d.vendedorTelefono || "", fecha, leDi: Number(d.valor), recompra: Number(d.recompra), vence: d.vence, avisoCliente: reuso ? null : undefined, aprobadoAbogado: d.aprobadoAbogado ? true : (reuso ? false : undefined) })));
         let fotosMal = false;
         for (const t of Object.keys(d.fotos)) { try { await Store.addFoto(code, { tipo: t === "bien" ? "bien" : "cedula", data: d.fotos[t] }); } catch (e) { console.warn("foto", e); fotosMal = true; } }
         if (fotosMal) falto.push("las fotos");
         if (esVeh(d.tipo)) {
           const v = d.veh || {};
-          await intenta("los papeles del vehículo", () => Store.setVeh(code, limpia({ marca: d.marca || "", linea: d.linea || "", modelo: d.modelo || "", ciudad: v.ciudad || "", runtVerificado: v.runtVerificado || null, soatVence: v.soatVence || null, tecnoVence: v.tecnoVence || null, impuestosAlDia: v.impuestosAlDia || null, debeImpuestos: v.debeImpuestos == null ? null : v.debeImpuestos, multas: v.multas == null ? null : v.multas, peritaje: v.peritaje || "", traspasoRadicado: reuso ? null : undefined })));
+          // Si en papeles anotó que debía impuestos y ya los pagó con esta compra, ya no debe nada.
+          const debe = v.debeImpuestos == null ? null : v.debeImpuestos;
+          const pagoImp = Number((d.gastos || {}).gImpuestos) || 0;
+          const debeFinal = !retro && debe > 0 && pagoImp >= debe ? 0 : debe;
+          await intenta("los papeles del vehículo", () => Store.setVeh(code, limpia({ marca: d.marca || "", linea: d.linea || "", modelo: d.modelo || "", ciudad: v.ciudad || "", runtVerificado: v.runtVerificado || null, soatVence: v.soatVence || null, tecnoVence: v.tecnoVence || null, impuestosAlDia: debeFinal === 0 && debe > 0 ? "Sí" : (v.impuestosAlDia || null), debeImpuestos: debeFinal, multas: v.multas == null ? null : v.multas, peritaje: v.peritaje || "", traspasoRadicado: reuso ? null : undefined })));
         }
         if (falto.length) return aMedias(code, falto);
         const nt = NOMBRE_TIPO[d.tipo] ? NOMBRE_TIPO[d.tipo][0] : "lo que compró";
@@ -1016,7 +1152,7 @@
     vValorNext() { readCur(); if (!(ctx.v.valor > 0)) return err("Escriba el valor."); siguiente("v-medio"); },
     vMedio(m) { ctx.medio = m; siguiente(esVeh((state.bienes[ctx.codigo] || {}).tipo) && ctx.traspaso === undefined ? "v-traspaso" : "v-confirmar"); },
     vTras() { ctx.traspaso = true; siguiente("v-confirmar"); },
-    vTrasNo() { ctx.traspaso = false; const k = ctx.codigo; if (k && state.vehiculos[k]) Store.setVeh(k, { traspasoRadicado: null }).catch((e) => console.warn(e)); siguiente("v-confirmar"); },
+    vTrasNo() { ctx.traspaso = false; siguiente("v-confirmar"); },
     vGuardar() {
       readCur();
       const ef = validaFecha(); if (ef) return err(ef);
@@ -1027,11 +1163,15 @@
         const m = Object.assign({ fecha, que: "Venta", codigo: k, valor, medio: ctx.medio, pausa: null, nota: "" }, meta());
         const c = resultadoBien(k, m);
         const id = await Store.addMov(m);
+        // La fecha del traspaso solo se toca después de guardar la venta: si algo falla, la venta ya quedó anotada.
+        const traspasoAntes = (state.vehiculos[k] || {}).traspasoRadicado || null;
         if (traspaso === true) {
           try { await Store.setVeh(k, { traspasoRadicado: fecha }); } catch (e) { console.warn(e); return aMedias(k, ["la fecha del traspaso"]); }
+        } else if (traspaso === false && traspasoAntes) {
+          try { await Store.setVeh(k, { traspasoRadicado: null }); } catch (e) { console.warn(e); return aMedias(k, ["la fecha del traspaso (quedó la anterior)"]); }
         }
         terminar({ label: "Venta guardada", numero: valor, frase: k + " · " + b.descripcion, donde: "La venta quedó anotada en la ficha de " + k + ". La encuentra en Mis cosas, en «Todo».", lineas: ["Le pagaron " + money(valor) + " " + (ctx.medio === "Efectivo" ? "en efectivo" : "por transferencia") + "."], extra: cajaResultado(c) +
-          (traspaso === false ? caja("rojo", "Traspaso pendiente", h(T.sinTraspaso)) : ""), ids: [id], extraUndo: traspaso === true ? () => Store.setVeh(k, { traspasoRadicado: null }) : null, codigo: k });
+          (traspaso === false ? caja("rojo", "Traspaso pendiente", h(T.sinTraspaso)) : ""), ids: [id], extraUndo: traspaso === true ? () => Store.setVeh(k, { traspasoRadicado: traspasoAntes }) : traspaso === false && traspasoAntes ? () => Store.setVeh(k, { traspasoRadicado: traspasoAntes }) : null, codigo: k });
       });
     },
     // gastar
@@ -1062,7 +1202,7 @@
     },
     // retroventa
     rvNueva() { if (!datosListos) return; draft = nuevoDraft("Retroventa"); ctx = {}; go("c-tipo"); },
-    rvTipo(t) { ctx.rvTipo = t; go("rv-lista"); },
+    rvTipo(t) { ctx.rvTipo = t; ctx.q = ""; go("rv-lista"); },
     rvPick(k) {
       ctx.codigo = k; const r = state.retroventas[k]; ctx.desdeConf = false; ctx.medio = undefined;
       ctx.v = { valor: ctx.rvTipo === "recompra" ? r.recompra : null, vence: r.vence };
@@ -1082,10 +1222,12 @@
       const k = ctx.codigo, valor = Number(ctx.v.valor), fecha = fechaMov(), pror = ctx.rvTipo === "prorroga", r = state.retroventas[k];
       return guardando(async () => {
         if (pror) {
-          const id = await Store.addMov(Object.assign({ fecha, que: "Me pagaron prórroga", codigo: k, valor, medio: ctx.medio, pausa: null, nota: "Nueva fecha " + C.fmtFecha(ctx.v.vence) }, meta()));
+          // La prórroga cuenta en la tasa: si la sube a ROJO, la aprobación anterior del abogado ya no vale. Se calcula antes de anotarla para no contarla dos veces.
+          const quitaAprob = r.aprobadoAbogado === true && retroRoja(k, r.leDi, (Number(r.recompra) || 0) + valor, r.fecha, ctx.v.vence);
+          const id = await Store.addMov(Object.assign({ fecha, que: "Me pagaron prórroga", codigo: k, valor, medio: ctx.medio, pausa: null, nota: "Nueva fecha " + C.fmtFecha(ctx.v.vence), venciaAntes: r.vence }, meta()));
           const vencia = r.vence, nueva = ctx.v.vence;
-          try { await Store.setRet(k, { vence: nueva }); } catch (e) { console.warn(e); return aMedias(k, ["la nueva fecha de vencimiento"]); }
-          terminar({ label: "Prórroga guardada", numero: valor, donde: "La prórroga quedó anotada en la ficha de " + k + ", en Mis cosas.", lineas: ["Le pagaron " + money(valor) + " de prórroga " + (ctx.medio === "Efectivo" ? "en efectivo" : "por transferencia") + "."], frase: k + " · ahora vence el " + C.fmtFecha(nueva), ids: [id], extraUndo: () => Store.setRet(k, { vence: vencia }), codigo: k });
+          try { await Store.setRet(k, quitaAprob ? { vence: nueva, aprobadoAbogado: false } : { vence: nueva }); } catch (e) { console.warn(e); return aMedias(k, ["la nueva fecha de vencimiento"]); }
+          terminar({ label: "Prórroga guardada", numero: valor, donde: "La prórroga quedó anotada en la ficha de " + k + ", en Mis cosas.", lineas: ["Le pagaron " + money(valor) + " de prórroga " + (ctx.medio === "Efectivo" ? "en efectivo" : "por transferencia") + "."].concat(quitaAprob ? ["Con esta prórroga la tasa quedó en rojo: hay que volver a consultarle al abogado."] : []), frase: k + " · ahora vence el " + C.fmtFecha(nueva), ids: [id], extraUndo: () => Store.setRet(k, { vence: vencia }), codigo: k });
         } else {
           const m = Object.assign({ fecha, que: "Me recompraron", codigo: k, valor, medio: ctx.medio, pausa: null, nota: "" }, meta());
           const c = resultadoBien(k, m);
@@ -1105,18 +1247,27 @@
     },
     anular(id) {
       const m = state.movimientos.find((x) => x.id === id); if (!m) return;
-      modal("¿Anular este movimiento?", m.que + " · " + money(m.valor) + " del " + C.fmtFecha(m.fecha) + ". Dejará de contar en sus cuentas, pero queda anotado como anulado.", [
-        { txt: "Sí, anular", cls: "marron", act: "anularSi", arg: id }, { txt: "No, dejarlo", cls: "claro", act: "modalSeguir" }]);
+      let texto = m.que + " · " + money(m.valor) + " del " + C.fmtFecha(m.fecha) + ". Dejará de contar en sus cuentas, pero queda anotado como anulado.";
+      if (m.que === "Me pagaron prórroga" && state.retroventas[m.codigo]) {
+        texto += prorrogaRestaura(m) ? " La fecha de vencimiento vuelve al " + C.fmtFecha(m.venciaAntes) + "." : " La fecha de vencimiento no cambia sola: después corríjala en «Corregir retroventa».";
+      }
+      const gs = gastosDeCompra(m);
+      if (gs.length) {
+        const n = gs.length + (gs.length === 1 ? " gasto" : " gastos");
+        return modal("¿Anular también los gastos de esta compra?", texto + " Esta compra tiene " + n + " anotados (" + money(gs.reduce((a, g) => a + Number(g.valor), 0)) + ").", [
+          { txt: "Sí, anular la compra y sus " + n, cls: "marron", act: "anularConGastos", arg: id }, { txt: "Solo la compra, dejar los gastos", cls: "claro", act: "anularSi", arg: id }, { txt: "No, dejarlo", cls: "claro", act: "modalSeguir" }]);
+      }
+      modal("¿Anular este movimiento?", texto, [{ txt: "Sí, anular", cls: "marron", act: "anularSi", arg: id }, { txt: "No, dejarlo", cls: "claro", act: "modalSeguir" }]);
     },
-    anularSi(id) {
-      cierraModal();
-      return guardando(async () => {
-        const m = state.movimientos.find((x) => x.id === id);
-        await Store.updMov(id, { anulado: { fecha: HOY, autor: (user && user.email) || "demo" } });
-        if (m && m.que === "Venta" && m.codigo && state.vehiculos[m.codigo]) await Store.setVeh(m.codigo, { traspasoRadicado: null });
-      });
-    },
+    anularSi(id) { cierraModal(); return anulaMov(id, false); },
+    anularConGastos(id) { cierraModal(); return anulaMov(id, true); },
     revisado(clave) { return guardando(async () => { await Store.setConfig({ ["revisados/" + clave]: HOY }); }); },
+    verAnotado() { ctx.dia = HOY; go("anotado"); },
+    dia(d) {
+      const nuevo = d === "hoy" ? HOY : C.addDias(ctx.dia || HOY, Number(d));
+      if (C.diasEntre(HOY, nuevo) > 0) return;
+      ctx.dia = nuevo; render(true);
+    },
     // cómo voy
     mes(d) {
       const [y, m] = (ctx.mes || C.mesDe(HOY)).split("-").map(Number);
@@ -1149,15 +1300,25 @@
     edBien() {
       const k = ctx.codigo, b = state.bienes[k];
       abrirForm("Corregir datos de " + k, [
-        { g: "El bien", k: "descripcion", label: "Descripción", t: "area" }, { g: "El bien", k: "fechaEntrada", label: "Fecha de entrada", t: "date" },
-        { g: "Quién se lo vendió", k: "vendedorNombre", label: "Nombre", t: "text" }, { g: "Quién se lo vendió", k: "vendedorCedula", label: "Cédula", t: "ident" }, { g: "Quién se lo vendió", k: "vendedorTelefono", label: "Teléfono", t: "tel" }].concat(b.modalidad === "Retroventa" ? [] :
-        [{ g: "Precio de venta", k: "precioMax", label: "Lo ofrezco en (máximo)", t: "num" }, { g: "Precio de venta", k: "precioMin", label: "No lo dejo en menos de (mínimo)", t: "num" }]),
+        { g: "El bien", k: "descripcion", label: "Descripción", t: "area" }, { g: "El bien", k: "fechaEntrada", label: "Fecha de entrada", t: "date", max: HOY },
+        { g: "Quién se lo vendió", k: "vendedorNombre", label: "Nombre", t: "text" }, { g: "Quién se lo vendió", k: "vendedorCedula", label: "Cédula", t: "ident" }, { g: "Quién se lo vendió", k: "vendedorTelefono", label: "Teléfono", t: "tel" }],
         Object.assign({}, b), (v) => {
-          if (!String(v.descripcion || "").trim()) throw Object.assign(new Error("datos"), { usuario: "Escriba la descripción." });
-          if (!v.fechaEntrada) throw Object.assign(new Error("datos"), { usuario: "Escriba la fecha de entrada." });
-          if (v.precioMin && v.precioMax && v.precioMin > v.precioMax) throw errDatos("El mínimo no puede ser más que el máximo.");
-          return Store.setBien(k, Object.assign({}, v, { precioMin: v.precioMin > 0 ? v.precioMin : null, precioMax: v.precioMax > 0 ? v.precioMax : null }));
+          if (!String(v.descripcion || "").trim()) throw errDatos("Escriba la descripción.");
+          if (!v.fechaEntrada) throw errDatos("Escriba la fecha de entrada.");
+          if (v.fechaEntrada > HOY) throw errDatos("La fecha de entrada no puede ser después de hoy.");
+          const cierre = C.bienCalc(k, b, state.movimientos, HOY).fechaCierre;
+          if (cierre && v.fechaEntrada > cierre) throw errDatos("El bien no pudo entrar después de la venta (" + C.fmtFecha(cierre) + ").");
+          return Store.setBien(k, Object.assign({}, v));
         });
+    },
+    edPrecio() {
+      const k = ctx.codigo, b = state.bienes[k], costo = costoDe(k);
+      abrirForm("Cambiar el precio de " + k, [
+        { g: "Precio de venta", k: "precioMax", label: "Lo ofrezco en (máximo)", t: "num" }, { g: "Precio de venta", k: "precioMin", label: "No lo dejo en menos de (mínimo)", t: "num" }],
+        { precioMax: b.precioMax || null, precioMin: b.precioMin || null }, (v) => {
+          if (v.precioMin && v.precioMax && v.precioMin > v.precioMax) throw errDatos("El mínimo no puede ser más que el máximo.");
+          return Store.setBien(k, { precioMin: v.precioMin > 0 ? v.precioMin : null, precioMax: v.precioMax > 0 ? v.precioMax : null });
+        }, (v) => '<div class="caja gris">Le costó (compra + gastos): ' + h(money(costo)) + ".</div>" + margenBox(costo, v.precioMin, v.precioMax));
     },
     fichaGasto() { const k = ctx.codigo; ctx.g = { que: "Gasto del bien", codigo: k }; go("g-valor");
     },
@@ -1167,24 +1328,72 @@
         Object.assign({}, state.vehiculos[k] || {}), (v) => Store.setVeh(k, limpia(Object.assign({}, v, { runtVerificado: v.runtVerificado || null, impuestosAlDia: v.impuestosAlDia || null, soatVence: v.soatVence || null, tecnoVence: v.tecnoVence || null, traspasoRadicado: v.traspasoRadicado || null, debeImpuestos: v.debeImpuestos == null ? null : v.debeImpuestos, multas: v.multas == null ? null : v.multas }))));
     },
     edRet() {
-      const k = ctx.codigo;
-      abrirForm("Corregir retroventa " + k, [{ g: "La persona", k: "persona", label: "Nombre", t: "text" }, { g: "La persona", k: "cedula", label: "Cédula", t: "ident" }, { g: "La persona", k: "telefono", label: "Teléfono", t: "tel" },
-        { g: "La plata", k: "leDi", label: "Le dio", t: "num" }, { g: "La plata", k: "recompra", label: "Valor de recompra", t: "num" }, { g: "Las fechas", k: "vence", label: "Vence", t: "date" }, { g: "Las fechas", k: "avisoCliente", label: "Le avisé al cliente (fecha)", t: "date" }],
-        Object.assign({}, state.retroventas[k]), (v) => { if (!(v.leDi > 0) || !(v.recompra > 0)) throw Object.assign(new Error("datos"), { usuario: "Escriba cuánto le dio y el valor de recompra." }); if (!v.vence) throw Object.assign(new Error("datos"), { usuario: "Escriba la fecha en que vence." }); return Store.setRet(k, limpia(Object.assign({}, v, { avisoCliente: v.avisoCliente || null }))); });
+      const k = ctx.codigo, rt = state.retroventas[k], b = state.bienes[k];
+      const completar = !rt;
+      const mr = C.lista(state.movimientos).find((m) => m.codigo === k && m.que === C.RETRO);
+      // El valor que le dio y la fecha salen del movimiento de la retroventa: ahí se corrigen, para que haya una sola fuente.
+      const vals = completar ? { persona: b.vendedorNombre || "", cedula: b.vendedorCedula || "", telefono: b.vendedorTelefono || "", leDi: mr ? mr.valor : null, fecha: (mr && mr.fecha) || b.fechaEntrada } : Object.assign({}, rt);
+      const ayuda = "Para cambiarlo, corrija el movimiento de la retroventa (en Movimientos, más abajo en esta ficha).";
+      abrirForm((completar ? "Completar retroventa " : "Corregir retroventa ") + k, [{ g: "La persona", k: "persona", label: "Nombre", t: "text" }, { g: "La persona", k: "cedula", label: "Cédula", t: "ident" }, { g: "La persona", k: "telefono", label: "Teléfono", t: "tel" },
+        { g: "La plata", k: "leDi", label: "Le dio", t: "ro", fmt: (x) => (x > 0 ? money(x) : "Sin anotar"), hint: ayuda }, { g: "La plata", k: "recompra", label: "Valor de recompra", t: "num" },
+        { g: "Las fechas", k: "fecha", label: "Fecha de la retroventa", t: "ro", fmt: (x) => C.fmtFecha(x) || "Sin anotar" }, { g: "Las fechas", k: "vence", label: "Vence", t: "date" }, { g: "Las fechas", k: "avisoCliente", label: "Le avisé al cliente (fecha)", t: "date" }],
+        vals, (v) => {
+          const leDi = Number(v.leDi), fecha = v.fecha;
+          if (!(leDi > 0)) throw errDatos("Falta cuánto le dio. Corríjalo en el movimiento de la retroventa.");
+          if (!(v.recompra > 0)) throw errDatos("Escriba el valor de recompra.");
+          if (!v.vence) throw errDatos("Escriba la fecha en que vence.");
+          if (!fecha || C.diasEntre(fecha, v.vence) <= 0) throw errDatos("La fecha en que vence debe ser después del día de la retroventa (" + C.fmtFecha(fecha) + ").");
+          if (v.recompra <= leDi && !ctx.form.okRecompra) {
+            modal("¿El valor de recompra está bien?", "Escribió " + money(v.recompra) + " y le dio " + money(leDi) + ". Lo normal es que le devuelvan más de lo que dio. ¿Está seguro?", [{ txt: "Sí, está bien así", cls: "verde", act: "formForzar" }, { txt: "No, corregirlo", cls: "claro", act: "modalSeguir" }]);
+            throw Object.assign(new Error("confirmar"), { silencio: true });
+          }
+          const nuevo = limpia({ persona: v.persona || "", cedula: v.cedula || "", telefono: v.telefono || "", recompra: v.recompra, vence: v.vence, avisoCliente: v.avisoCliente || null });
+          if (completar) Object.assign(nuevo, { fecha, leDi });
+          // Si cambió la plata o el plazo y la tasa pasa el tope, la aprobación anterior del abogado ya no vale.
+          else if ((v.recompra !== rt.recompra || v.vence !== rt.vence) && retroRoja(k, leDi, v.recompra, fecha, v.vence)) nuevo.aprobadoAbogado = false;
+          return Store.setRet(k, nuevo);
+        });
     },
     edMov(id) {
       const m = state.movimientos.find((x) => x.id === id);
       const fields = [{ g: "Cuándo y cuánto", k: "fecha", label: "Fecha", t: "date", max: HOY }, { g: "Cuándo y cuánto", k: "valor", label: "Valor", t: "num" }, { g: "Cómo fue", k: "medio", label: "Pagó con", t: "opc", opts: ["Efectivo", "Transferencia"] }, { g: "Cómo fue", k: "nota", label: "Nota", t: "text" }];
       if (m.que === "Compra" || m.que === C.RETRO) fields.push({ g: "Cómo fue", k: "pausa", label: "¿Hizo la pausa?", t: "opc", opts: ["Sí", "No"] });
       abrirForm("Corregir: " + m.que, fields, { fecha: m.fecha, valor: m.valor, medio: m.medio, nota: m.nota || "", pausa: m.pausa || null },
-        (v) => { if (!(v.valor > 0) || !v.fecha) throw errDatos("Escriba el valor y la fecha."); if (v.fecha > HOY) throw errDatos("La fecha no puede ser después de hoy."); return Store.updMov(id, limpia(Object.assign({}, v, { editado: { fecha: HOY, autor: (user && user.email) || "demo" } }))); });
+        (v) => {
+          if (!(v.valor > 0) || !v.fecha) throw errDatos("Escriba el valor y la fecha.");
+          if (v.fecha > HOY) throw errDatos("La fecha no puede ser después de hoy.");
+          const k = m.codigo, up = {}, bn = state.bienes[k];
+          if (bn && (m.que === "Venta" || m.que === "Me recompraron") && bn.fechaEntrada && C.diasEntre(bn.fechaEntrada, v.fecha) < 0) throw errDatos((m.que === "Venta" ? "La venta" : "La recompra") + " no puede ser antes del día en que entró (" + C.fmtFecha(bn.fechaEntrada) + ").");
+          if (bn && (m.que === "Compra" || m.que === C.RETRO)) {
+            const cierre = C.bienCalc(k, bn, state.movimientos, HOY).fechaCierre;
+            if (cierre && v.fecha > cierre) throw errDatos("La compra no puede ser después de la venta (" + C.fmtFecha(cierre) + ").");
+          }
+          const campos = limpia(Object.assign({}, v, { editado: { fecha: HOY, autor: (user && user.email) || "demo" } }));
+          Object.keys(campos).forEach((c) => { up["movimientos/" + id + "/" + c] = campos[c]; });
+          // La compra y la retroventa también dicen cuándo entró el bien y cuánto se dio: se actualizan en el mismo paso.
+          if ((m.que === "Compra" || m.que === C.RETRO) && k && state.bienes[k]) up["bienes/" + k + "/fechaEntrada"] = v.fecha;
+          const rp = m.que === "Me pagaron prórroga" && k ? state.retroventas[k] : null;
+          if (rp && rp.aprobadoAbogado === true && Number(v.valor) !== Number(m.valor) && !m.anulado &&
+            retroRoja(k, rp.leDi, (Number(rp.recompra) || 0) + Number(v.valor) - Number(m.valor), rp.fecha, rp.vence)) up["retroventas/" + k + "/aprobadoAbogado"] = false;
+          const r = m.que === C.RETRO && k ? state.retroventas[k] : null;
+          if (r && r.vence && v.fecha >= r.vence) throw errDatos("La retroventa no puede empezar el mismo día o después de que vence (" + C.fmtFecha(r.vence) + ").");
+          if (r) {
+            up["retroventas/" + k + "/leDi"] = Number(v.valor);
+            up["retroventas/" + k + "/fecha"] = v.fecha;
+            if ((Number(v.valor) !== Number(r.leDi) || v.fecha !== r.fecha) && retroRoja(k, v.valor, r.recompra, v.fecha, r.vence)) up["retroventas/" + k + "/aprobadoAbogado"] = false;
+          }
+          return Store.multi(up);
+        });
     },
+    formForzar() { cierraModal(); if (ctx.form) ctx.form.okRecompra = true; return ACT.formGuardar(); },
     formGuardar() {
       readCur(); const F = ctx.form;
-      return guardando(async () => { await F.guardar(F.vals); ctx.form = null; atras(); });
+      return guardando(async () => { await F.guardar(F.vals); ctx.form = null; atras(); toast("Quedó guardado"); });
     },
     ajGuardar() {
       readCur();
+      const tp = ctx.aj.topeTasaAnual;
+      if (tp != null && (tp < 0 || tp > 5)) return err("El tope debe estar entre 0 % y 500 %. Revise el número.");
       const { cambios, nue } = ajCambios();
       if (!cambios.length) { ctx.aj = null; return inicio(); }
       ctx.ajCambios = cambios; ctx.ajNuevo = nue;
@@ -1249,12 +1458,12 @@
     try {
       const cv = document.createElement("canvas"); cv.width = cv.height = 192;
       const x = cv.getContext("2d");
-      x.fillStyle = "#7A3E12"; x.fillRect(0, 0, 192, 192);
-      x.fillStyle = "#F2C14E"; x.beginPath(); x.arc(96, 96, 62, 0, 7); x.fill();
-      x.fillStyle = "#7A3E12"; x.font = "bold 84px Arial"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("$", 96, 100);
+      x.fillStyle = "#0B1A5C"; x.fillRect(0, 0, 192, 192);
+      x.fillStyle = "#D4F53C"; x.beginPath(); x.arc(96, 96, 62, 0, 7); x.fill();
+      x.fillStyle = "#0B1A5C"; x.font = "bold 84px Arial"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("$", 96, 100);
       const png = cv.toDataURL("image/png");
       $("#touchIcon").href = png;
-      const man = { name: "Mi Compraventa", short_name: "Compraventa", start_url: location.pathname + (DEMO ? "?demo=1" : ""), display: "standalone", background_color: "#FBF5E9", theme_color: "#7A3E12", lang: "es-CO", icons: [{ src: png, sizes: "192x192", type: "image/png" }] };
+      const man = { name: "Mi Compraventa", short_name: "Compraventa", start_url: location.pathname + (DEMO ? "?demo=1" : ""), display: "standalone", background_color: "#F2F5FD", theme_color: "#0B1A5C", lang: "es-CO", icons: [{ src: png, sizes: "192x192", type: "image/png" }] };
       $("#manifestLink").href = "data:application/manifest+json," + encodeURIComponent(JSON.stringify(man));
     } catch (e) { /* sin icono dinámico */ }
   }
@@ -1268,7 +1477,8 @@
     state.movimientos.forEach((m) => { if (m.codigo) (por[m.codigo] = por[m.codigo] || []).push(m); });
     Object.keys(state.bienes).forEach((k) => {
       const ms = por[k];
-      if (ms && ms.every((m) => m.anulado)) { fantasmas[k] = state.bienes[k]; if (state.retroventas[k]) fantasmaRet[k] = true; delete state.bienes[k]; delete state.vehiculos[k]; delete state.retroventas[k]; }
+      // Fantasma: todos sus movimientos están anulados, o el bien quedó creado sin ningún movimiento (la compra falló a la mitad).
+      if (!ms || ms.every((m) => m.anulado)) { fantasmas[k] = state.bienes[k]; if (state.retroventas[k]) fantasmaRet[k] = true; delete state.bienes[k]; delete state.vehiculos[k]; delete state.retroventas[k]; }
     });
   }
   function alCambiarDatos() { normaliza(); if (LIVE.has(cur)) render(true); }
