@@ -207,7 +207,6 @@
       if (r.estado !== "En retroventa") return;
       if (r.aviso === "VENCIDO") add("retroVencidas", "vence:" + k, "Retroventa vencida", k, "Venció el " + fmtFecha(r.vence), true);
       else if (r.aviso) add("retroPorVencer", "vence:" + k, "Retroventa por vencer", k, r.aviso + " (" + fmtFecha(r.vence) + ")", true);
-      if (r.semaforo === "ROJO" && r.aprobadoAbogado !== true) add("retroRojo", "tope:" + k, "Retroventa pasa el tope", k, "Tasa " + fmtPct(r.tasa) + " al año. Hable con el abogado");
     });
     Object.keys(vehC).forEach((k) => {
       const v = vehC[k];
@@ -327,10 +326,10 @@
           return [k, v.marca || "", v.linea || "", v.modelo || "", v.ciudad || "", v.runtVerificado || "", fmtFecha(v.soatVence), fmtFecha(v.tecnoVence), v.impuestosAlDia || "",
             v.debeImpuestos == null ? "" : v.debeImpuestos, v.multas == null ? "" : v.multas, v.peritaje || "", fmtFecha(v.traspasoRadicado), v.estado, v.aviso];
         })),
-      Retroventas: toCSV(["Código del bien", "Persona", "Fecha", "Le di", "Valor de recompra", "Vence", "Tasa al año", "Semáforo", "Estado", "Días para vencer", "Aviso", "Le avisé al cliente (fecha)"],
+      Retroventas: toCSV(["Código del bien", "Persona", "Fecha", "Le di", "Valor de recompra", "Vence", "Tasa al año", "Estado", "Días para vencer", "Aviso", "Le avisé al cliente (fecha)"],
         Object.keys(retC).map((k) => {
           const r = retC[k];
-          return [k, r.persona || "", fmtFecha(r.fecha), num(r.leDi), num(r.recompra), fmtFecha(r.vence), r.tasa == null ? "" : Math.round(r.tasa * 1000) / 1000, r.semaforo, r.estado, r.diasVencer == null ? "" : r.diasVencer, r.aviso, fmtFecha(r.avisoCliente)];
+          return [k, r.persona || "", fmtFecha(r.fecha), num(r.leDi), num(r.recompra), fmtFecha(r.vence), r.tasa == null ? "" : Math.round(r.tasa * 1000) / 1000, r.estado, r.diasVencer == null ? "" : r.diasVencer, r.aviso, fmtFecha(r.avisoCliente)];
         })),
     };
   }
