@@ -308,6 +308,25 @@
     return "";
   }
   const repinta = (id) => { const e = document.getElementById(id); if (e) pintarIconos(e); };
+  // El avance de lo que está anotando se guarda en este celular: si Chrome recarga la página (por ejemplo al cambiar de app), se retoma.
+  const NO_GUARDA = new Set(["inicio", "login", "cargando", "listo", "form", "espero", "v-listo"]);
+  function guardaAvance() {
+    try {
+      // Solo mientras está anotando algo (compra, venta, gasto, retroventa); las pantallas de consulta no se retoman.
+      if (NO_GUARDA.has(cur) || !user || !/^((c|r|v|g|rv)-|pausa$)/.test(cur)) { localStorage.removeItem("cv_avance"); return; }
+      const c = Object.assign({}, ctx); delete c.form; delete c.listoHtml;
+      const o = { t: Date.now(), u: user.email, cur, stack, draft, ctx: c };
+      try { localStorage.setItem("cv_avance", JSON.stringify(o)); } catch (e) { o.draft = Object.assign({}, draft, { fotos: {} }); localStorage.setItem("cv_avance", JSON.stringify(o)); }
+    } catch (e) { /* sin almacenamiento: sigue igual */ }
+  }
+  function retomaAvance() {
+    try {
+      const o = JSON.parse(localStorage.getItem("cv_avance") || "null");
+      if (!o || !user || o.u !== user.email || Date.now() - o.t > 12 * 3600000 || !SCREENS[o.cur] || !/^((c|r|v|g|rv)-|pausa$)/.test(o.cur)) return false;
+      draft = Object.assign(nuevoDraft("Compra"), o.draft || {}); draft.fotos = draft.fotos || {}; ctx = o.ctx || {}; stack = (o.stack || []).filter((x) => SCREENS[x]); cur = o.cur;
+      return true;
+    } catch (e) { return false; }
+  }
   function render(keep) {
     const f = SCREENS[cur] || SCREENS.inicio;
     curForm = null;
@@ -323,6 +342,7 @@
     if (out.after) out.after();
     try { history.replaceState(null, "", "#" + cur); } catch (e) { /* ok */ }
     if (!keep) window.scrollTo(0, 0);
+    guardaAvance();
   }
 
   // ---------- formularios genéricos ----------
@@ -595,17 +615,28 @@
     if (compra && !d.precioVisto) return "c-precio";
     return "c-confirmar";
   };
-  SCREENS["r-recompra"] = () => pagina("¿Cuánto le devuelven por recuperarlo?", camposHTML([{ k: "recompra", label: "Valor de recompra", t: "num" }], draft) + sig("rRecNext", "Siguiente →"));
+  SCREENS["r-recompra"] = () => pagina("¿Cuánto le devuelven por recuperarlo?", camposHTML([{ k: "recompra", label: "Valor de recompra", t: "num" },
+    { k: "valorComercial", label: "¿Cuánto vale en el mercado? (si lo sabe)", t: "num", hint: "Así ve qué parte de lo que vale le está dando." }], draft) + sig("rRecNext", "Siguiente →"), "Le da " + money(draft.valor) + ".");
   const chipsFecha = (base) => '<div class="seg">' + [30, 60, 90].map((n) => '<button type="button" data-act="chipFecha" data-arg="' + h(base) + "|" + n + '">+' + n + " días</button>").join("") + "</div>";
-  SCREENS["r-vence"] = () => pagina("¿Hasta qué fecha puede recomprar?", camposHTML([{ k: "vence", label: "Fecha en que vence", t: "date" }], draft) +
-    chipsFecha(HOY) + '<div id="tasaBox">' + tasaBox(draft.valor, draft.recompra, HOY, draft.vence) + "</div>" + sig("rVenceNext", "Siguiente →"));
-  ONINPUT["r-vence"] = () => { readCur(); const e = $("#tasaBox"); if (e) e.innerHTML = tasaBox(draft.valor, draft.recompra, HOY, draft.vence); };
-  function tasaBox(leDi, recompra, fecha, vence) {
+  // Plazo en meses (como lo cuenta él); la fecha exacta queda como opción.
+  const chipsMeses = (base, act, sel) => '<div class="seg c3">' + [1, 2, 3, 4, 6, 12].map((n) => '<button type="button" class="' + (sel === n ? "on" : "") + '" data-act="' + act + '" data-arg="' + h(base) + "|" + n + '">' + n + (n === 1 ? " mes" : " meses") + "</button>").join("") + "</div>";
+  SCREENS["r-vence"] = () => pagina("¿En cuánto tiempo le devuelven la plata?", '<div class="lbl" style="font-weight:800;margin:4px 0">Toque los meses</div>' + chipsMeses(HOY, "chipMes", draft.meses) +
+    camposHTML([{ k: "vence", label: "O escoja la fecha exacta en que vence", t: "date" }], draft) +
+    '<div id="tasaBox">' + tasaBox(draft.valor, draft.recompra, HOY, draft.vence, draft.valorComercial) + "</div>" + sig("rVenceNext", "Siguiente →"));
+  ONINPUT["r-vence"] = () => { readCur(); draft.meses = null; const e = $("#tasaBox"); if (e) e.innerHTML = tasaBox(draft.valor, draft.recompra, HOY, draft.vence, draft.valorComercial); };
+  function tasaBox(leDi, recompra, fecha, vence, valorComercial) {
     const t = C.tasaAnual(leDi, recompra, fecha, vence);
     if (t == null) return "";
     const s = C.semaforo(t, state.config.topeTasaAnual);
     const cls = { ROJO: "rojo", AMARILLO: "amar", VERDE: "verde" }[s] || "gris";
-    let x = '<div class="caja ' + cls + '"><span class="gr">Tasa al año: ' + pct(t) + '</span><span class="gr" style="display:block">≈ ' + pct(C.tasaMensual(t)) + " al mes</span>Semáforo: " + (s === "Falta tope" ? "Falta el tope (pregunte al abogado)" : s);
+    const dias = C.diasEntre(fecha, vence), mes = C.tasaSimpleMes(leDi, recompra, fecha, vence);
+    const nm = Math.round(dias / 30.44);
+    const plazo = dias >= 28 && Math.abs(dias / 30.44 - nm) < 0.1 ? nm + (nm === 1 ? " mes" : " meses") : dias + (dias === 1 ? " día" : " días");
+    let x = (dias < 20 ? '<div class="caja amar">Ojo: vence en solo ' + dias + (dias === 1 ? " día" : " días") + " (" + h(C.fmtFecha(vence)) + "). Revise que la fecha esté bien.</div>" : "") +
+      '<div class="caja ' + cls + '"><span class="gr" style="display:block">Le devuelven ' + h(money(Number(recompra) - Number(leDi))) + " más en " + h(plazo) + "</span>" +
+      '<span class="gr" style="display:block">Eso es ' + pct(mes) + " al mes</span>" +
+      (Number(valorComercial) > 0 ? "<div>Le da el " + pct(Number(leDi) / Number(valorComercial)) + " de lo que vale (" + h(money(valorComercial)) + ").</div>" : "") +
+      "<div>Tasa al año, como la mide la ley: " + (t > 9.99 ? "más de 999 %" : pct(t)) + "</div>Semáforo: " + (s === "Falta tope" ? "Falta el tope de usura en Ajustes (pregunte al abogado)" : s);
     if (s === "ROJO") x += '<div style="font-size:1.3rem;margin-top:8px">' + h(T.topeRojo) + '</div><div style="font-weight:400;font-style:italic;margin-top:8px">' + h(T.usura) + "</div>";
     return x + "</div>";
   }
@@ -850,7 +881,7 @@
     if (rt) {
       const rc = C.retroCalc(k, rt, C.bienesCalc(state, HOY), state.config.topeTasaAnual, HOY, state.movimientos);
       const pror = C.prorrogasDe(k, state.movimientos);
-      x += "<h2>Retroventa</h2>" + tasaBox(rt.leDi, rt.recompra + pror, rt.fecha, rt.vence) + (pror > 0 ? '<p class="muted">La tasa incluye ' + h(money(pror)) + " de prórrogas que ya le pagaron.</p>" : "") + '<div class="tarjeta"><table class="resumen">' + f("Persona", rt.persona) + f("Le dio", money(rt.leDi)) + f("Recompra", money(rt.recompra)) + f("Vence", C.fmtFecha(rt.vence)) + f("Aviso", rc.aviso || "Sin aviso") + f("Le avisó al cliente", C.fmtFecha(rt.avisoCliente), "Aún no") + "</table></div>" +
+      x += "<h2>Retroventa</h2>" + tasaBox(rt.leDi, rt.recompra + pror, rt.fecha, rt.vence, rt.valorComercial) + (pror > 0 ? '<p class="muted">La tasa incluye ' + h(money(pror)) + " de prórrogas que ya le pagaron.</p>" : "") + '<div class="tarjeta"><table class="resumen">' + f("Persona", rt.persona) + f("Le dio", money(rt.leDi)) + f("Recompra", money(rt.recompra)) + f("Vale en el mercado", rt.valorComercial ? money(rt.valorComercial) : "", "Sin anotar") + f("Vence", C.fmtFecha(rt.vence)) + f("Aviso", rc.aviso || "Sin aviso") + f("Le avisó al cliente", C.fmtFecha(rt.avisoCliente), "Aún no") + "</table></div>" +
         '<button class="claro" data-act="edRet"><span class="ic">✏</span> Corregir retroventa</button>';
     } else if (b.modalidad === "Retroventa") {
       x += '<h2>Retroventa</h2><div class="caja amar">Esta retroventa quedó sin los datos del contrato (cuánto le devuelven y hasta cuándo).</div>' +
@@ -1056,6 +1087,7 @@
       siguiente("r-vence");
     },
     rRecSeguir() { cierraModal(); siguiente("r-vence"); },
+    chipMes(arg) { const [b, n] = arg.split("|"); readCur(); draft.vence = C.addMeses(b, +n); draft.meses = +n; render(true); },
     chipFecha(arg, el) { const [b, n] = arg.split("|"); const f = C.addDias(b, +n); readCur(); if (cur === "r-vence") draft.vence = f; else ctx.v.vence = f; render(true); },
     rVenceNext() {
       readCur();
@@ -1125,7 +1157,7 @@
         const intenta = async (nombre, fn) => { try { await fn(); } catch (e) { console.warn(nombre, e); falto.push(nombre); } };
         const ids = [id];
         for (const g of gastos) await intenta("el gasto de " + g[0].toLowerCase(), async () => { ids.push(await Store.addMov(Object.assign({ fecha, que: "Gasto del bien", codigo: code, valor: g[1], medio: medioDe(d, g[2]), nota: g[0], idCompra: id }, meta()))); });
-        if (retro) await intenta("los datos de la retroventa", () => Store.setRet(code, limpia({ persona: d.vendedorNombre || "", cedula: d.vendedorCedula || "", telefono: d.vendedorTelefono || "", fecha, leDi: Number(d.valor), recompra: Number(d.recompra), vence: d.vence, avisoCliente: reuso ? null : undefined, aprobadoAbogado: d.aprobadoAbogado ? true : (reuso ? false : undefined) })));
+        if (retro) await intenta("los datos de la retroventa", () => Store.setRet(code, limpia({ persona: d.vendedorNombre || "", cedula: d.vendedorCedula || "", telefono: d.vendedorTelefono || "", fecha, leDi: Number(d.valor), recompra: Number(d.recompra), vence: d.vence, valorComercial: d.valorComercial > 0 ? Number(d.valorComercial) : (reuso ? null : undefined), avisoCliente: reuso ? null : undefined, aprobadoAbogado: d.aprobadoAbogado ? true : (reuso ? false : undefined) })));
         let fotosMal = false;
         for (const t of Object.keys(d.fotos)) { try { await Store.addFoto(code, { tipo: t === "bien" ? "bien" : "cedula", data: d.fotos[t] }); } catch (e) { console.warn("foto", e); fotosMal = true; } }
         if (fotosMal) falto.push("las fotos");
@@ -1335,7 +1367,7 @@
       const vals = completar ? { persona: b.vendedorNombre || "", cedula: b.vendedorCedula || "", telefono: b.vendedorTelefono || "", leDi: mr ? mr.valor : null, fecha: (mr && mr.fecha) || b.fechaEntrada } : Object.assign({}, rt);
       const ayuda = "Para cambiarlo, corrija el movimiento de la retroventa (en Movimientos, más abajo en esta ficha).";
       abrirForm((completar ? "Completar retroventa " : "Corregir retroventa ") + k, [{ g: "La persona", k: "persona", label: "Nombre", t: "text" }, { g: "La persona", k: "cedula", label: "Cédula", t: "ident" }, { g: "La persona", k: "telefono", label: "Teléfono", t: "tel" },
-        { g: "La plata", k: "leDi", label: "Le dio", t: "ro", fmt: (x) => (x > 0 ? money(x) : "Sin anotar"), hint: ayuda }, { g: "La plata", k: "recompra", label: "Valor de recompra", t: "num" },
+        { g: "La plata", k: "leDi", label: "Le dio", t: "ro", fmt: (x) => (x > 0 ? money(x) : "Sin anotar"), hint: ayuda }, { g: "La plata", k: "recompra", label: "Valor de recompra", t: "num" }, { g: "La plata", k: "valorComercial", label: "Vale en el mercado (si lo sabe)", t: "num" },
         { g: "Las fechas", k: "fecha", label: "Fecha de la retroventa", t: "ro", fmt: (x) => C.fmtFecha(x) || "Sin anotar" }, { g: "Las fechas", k: "vence", label: "Vence", t: "date" }, { g: "Las fechas", k: "avisoCliente", label: "Le avisé al cliente (fecha)", t: "date" }],
         vals, (v) => {
           const leDi = Number(v.leDi), fecha = v.fecha;
@@ -1347,7 +1379,7 @@
             modal("¿El valor de recompra está bien?", "Escribió " + money(v.recompra) + " y le dio " + money(leDi) + ". Lo normal es que le devuelvan más de lo que dio. ¿Está seguro?", [{ txt: "Sí, está bien así", cls: "verde", act: "formForzar" }, { txt: "No, corregirlo", cls: "claro", act: "modalSeguir" }]);
             throw Object.assign(new Error("confirmar"), { silencio: true });
           }
-          const nuevo = limpia({ persona: v.persona || "", cedula: v.cedula || "", telefono: v.telefono || "", recompra: v.recompra, vence: v.vence, avisoCliente: v.avisoCliente || null });
+          const nuevo = limpia({ persona: v.persona || "", cedula: v.cedula || "", telefono: v.telefono || "", recompra: v.recompra, valorComercial: v.valorComercial > 0 ? v.valorComercial : null, vence: v.vence, avisoCliente: v.avisoCliente || null });
           if (completar) Object.assign(nuevo, { fecha, leDi });
           // Si cambió la plata o el plazo y la tasa pasa el tope, la aprobación anterior del abogado ya no vale.
           else if ((v.recompra !== rt.recompra || v.vence !== rt.vence) && retroRoja(k, leDi, v.recompra, fecha, v.vence)) nuevo.aprobadoAbogado = false;
@@ -1491,6 +1523,7 @@
       const hs = location.hash.replace("#", "");
       cur = SCREENS[hs] && hs !== "login" ? hs : "inicio";
       preparaDemo(cur);
+      if (!hs || hs === "inicio") retomaAvance();
       render(); return;
     }
     cur = "cargando"; render();
@@ -1502,9 +1535,10 @@
     firebase.auth().onAuthStateChanged((u) => {
       if (!u) { user = null; cur = "login"; stack = []; render(); return; }
       if (!u.emailVerified) { authMsg = "Esta cuenta no tiene permiso. Pídale a Juan Pablo que la autorice."; firebase.auth().signOut(); return; }
+      if (user && user.uid === u.uid && Store) return; // la misma sesión: no se reinicia lo que está anotando
       authMsg = ""; reintento = false; user = u; Store = fbStore();
       Store.start(alCambiarDatos);
-      cur = "inicio"; render();
+      cur = "inicio"; if (!retomaAvance()) cur = "inicio"; render();
     });
   }
   // En demo, permite entrar directo a cualquier pantalla con #nombre

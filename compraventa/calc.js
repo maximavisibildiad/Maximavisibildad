@@ -36,6 +36,20 @@
     const d = new Date(dia(iso) * 86400000 + n * 86400000);
     return d.toISOString().slice(0, 10);
   }
+  // Suma meses de calendario; si el día no existe en el mes destino (31 de febrero), queda en el último día de ese mes.
+  function addMeses(iso, n) {
+    const d0 = dia(iso);
+    if (d0 == null) return null;
+    const f = new Date(d0 * 86400000), y = f.getUTCFullYear(), m = f.getUTCMonth() + n, dd = f.getUTCDate();
+    const ultimo = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(y, m, Math.min(dd, ultimo))).toISOString().slice(0, 10);
+  }
+  // Lo que gana por cada mes de 30 días, sin interés compuesto: (recompra/leDi − 1) ÷ (días/30). Es la cuenta que hace el comerciante.
+  function tasaSimpleMes(leDi, recompra, fecha, vence) {
+    const d = diasEntre(fecha, vence);
+    if (!(num(leDi) > 0) || !(num(recompra) > 0) || d == null || d <= 0) return null;
+    return (num(recompra) / num(leDi) - 1) / (d / 30);
+  }
   function mesDe(iso) { return iso ? String(iso).slice(0, 7) : ""; }
   function fmtFecha(iso) {
     if (!iso) return "";
@@ -325,7 +339,7 @@
     INGRESOS, EGRESOS, QUE, TIPOS, UMBRAL_DEFECTO, RETRO,
     dia, diasEntre, addDias, mesDe, fmtFecha, fmtPesos, fmtPct,
     esIngreso, entra, sale, lista, listaTodos, diferenciaCaja,
-    bienCalc, bienesCalc, tasaAnual, tasaMensual, semaforo, prorrogasDe, retroCalc, retroventasCalc, vehiculoCalc, vehiculosCalc,
+    addMeses, tasaSimpleMes, bienCalc, bienesCalc, tasaAnual, tasaMensual, semaforo, prorrogasDe, retroCalc, retroventasCalc, vehiculoCalc, vehiculosCalc,
     umbral, comprasSinPausa, avisos, cajaEsperada, resumenMes, rindePorTipo,
     valorOro, limpiaPlaca, siguienteCodigo, toCSV, tablasCSV,
   };
