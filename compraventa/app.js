@@ -33,7 +33,7 @@
     pausaFin: "Si alguna respuesta es no, se espera. El negocio que es, espera.",
     lucas: "«Porque ¿quién de vosotros, queriendo edificar una torre, no se sienta primero y calcula los gastos, a ver si tiene lo que necesita para acabarla?» (Lucas 14:28)",
     salmo: "«Estad quietos, y conoced que yo soy Dios.» (Salmo 46:10)",
-    usura: "«El que aumenta sus riquezas con usura y crecido interés, para aquel que se compadece de los pobres las aumenta.» (Proverbios 28:8)",
+    ayudar: "«No detengas el bien de sus dueños, cuando tuvieres poder para hacerlo.» (Proverbios 3:27)",
     ovejas: "«Sé diligente en conocer el estado de tus ovejas, y mira con cuidado por tus rebaños.» (Proverbios 27:23)",
     peso: "«El peso falso es abominación a Jehová; mas la pesa cabal le agrada.» (Proverbios 11:1)",
     semana: "«Encomienda a Jehová tus obras, y tus pensamientos serán afirmados.» (Proverbios 16:3)",
@@ -408,7 +408,7 @@
   const SCREENS = {};
   const ONINPUT = {};
 
-  SCREENS.login = () => pagina("Mi Compraventa", '<p class="sub">Para entrar, use su cuenta de Google.</p>' +
+  SCREENS.login = () => '<img class="logo-claro" src="marca/logo_positiva.png" alt="Inmoinmuebles" width="240" height="31">' + pagina("Mi Compraventa", '<p class="sub">Para entrar, use su cuenta de Google.</p>' +
     (authMsg ? '<div class="caja rojo">' + h(authMsg) + "</div>" : "") +
     (reintento ? '<button data-act="reintentar"><span class="ic">↻</span> Intentar de nuevo</button>' : '<button data-act="entrar"><span class="ic">🔑</span> Entrar con Google</button>'));
 
@@ -426,6 +426,7 @@
     let x = "";
     if (DEMO) x += '<span class="demo">Modo demo: datos de prueba</span>';
     x += '<div class="franja"><button class="ajustes" data-go="ajustes" aria-label="Ajustes"><span class="ic">⚙</span></button>' +
+      '<img class="logo" src="marca/logo_principal.png" alt="Inmoinmuebles" width="200" height="26">' +
       '<div class="fecha">' + fechaTxt + '</div><div class="hola">' + saludo + "</div>" +
       (state.config.cajaInicial == null ? '<div class="cajalbl">Anote en Ajustes la plata que tenía al empezar para ver su caja.</div>'
         : '<div class="cajalbl">Plata en efectivo que debe haber en el cajón</div><div class="cajanum' + (C.cajaEsperada(state) < 0 ? " neg" : "") + '">' + money(C.cajaEsperada(state)) + "</div>" +
@@ -921,7 +922,7 @@
     secAyuda("📦", "Código del bien", "<p>Placa en carros y motos; en oro O-001, O-002…; en relojes R-001…; en lo demás X-001… (la app los pone sola).</p>" +
       "<p>Oro, en la descripción: gramos – kilates – joya o chatarra – precio del gramo puro del día. Ej.: 12 g – 18k – cadena – 400.000</p><p>Reloj, en la descripción: marca – referencia – serie – ¿caja y papeles?</p><p>Siempre: nombre y cédula de quien le vendió, y foto de la cédula y del bien.</p>") +
     secAyuda("🚗", "Carro o moto", "<p>Antes de pagar: consultar en el RUNT con la placa y la cédula del vendedor que él sí es el dueño.</p><p>Antes de entregar uno vendido: traspaso firmado y radicado. Se anota la fecha.</p>") +
-    secAyuda("🔁", "Retroventa", "<p>«Retroventa (le di plata)» al hacerla; «Me pagaron prórroga» cada vez que pagan para alargar; «Me recompraron» cuando se lo llevan.</p><p>Si prorrogan, se cambia la fecha «Vence».</p>" + verso(T.usura)) +
+    secAyuda("🔁", "Retroventa", "<p>«Retroventa (le di plata)» al hacerla; «Me pagaron prórroga» cada vez que pagan para alargar; «Me recompraron» cuando se lo llevan.</p><p>Si prorrogan, se cambia la fecha «Vence».</p>" + verso(T.ayudar)) +
     secAyuda("💵", "Cada viernes", "<p>Contar la plata en efectivo en ¿Cómo voy? → Contar la caja. Si la diferencia no es cero, algo no se anotó. Se busca esa misma semana.</p>" + verso(T.ovejas)) +
     secAyuda("⚠", "Cada mañana", "<p>Mirar los avisos: qué vence, qué traspaso falta, qué lleva mucho tiempo quieto y a qué bien le faltan los datos de quien se lo vendió.</p>") + verso(T.peso) + verso(T.semana) + verso(T.salmo);
 
@@ -1473,15 +1474,19 @@
   // ---------- instalación en pantalla de inicio ----------
   function iconos() {
     try {
-      const cv = document.createElement("canvas"); cv.width = cv.height = 192;
-      const x = cv.getContext("2d");
-      x.fillStyle = "#0B1A5C"; x.fillRect(0, 0, 192, 192);
-      x.fillStyle = "#D4F53C"; x.beginPath(); x.arc(96, 96, 62, 0, 7); x.fill();
-      x.fillStyle = "#0B1A5C"; x.font = "bold 84px Arial"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("$", 96, 100);
-      const png = cv.toDataURL("image/png");
-      $("#touchIcon").href = png;
-      const man = { name: "Mi Compraventa", short_name: "Compraventa", start_url: location.pathname + (DEMO ? "?demo=1" : ""), display: "standalone", background_color: "#F2F5FD", theme_color: "#0B1A5C", lang: "es-CO", icons: [{ src: png, sizes: "192x192", type: "image/png" }] };
-      $("#manifestLink").href = "data:application/manifest+json," + encodeURIComponent(JSON.stringify(man));
+      // Ícono de la app = isotipo de Inmoinmuebles (la «o» de Inmo) sobre Ink.
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const cv = document.createElement("canvas"); cv.width = cv.height = 192;
+          cv.getContext("2d").drawImage(img, 0, 0, 192, 192);
+          const png = cv.toDataURL("image/png");
+          $("#touchIcon").href = png;
+          const man = { name: "Inmoinmuebles · Mi Compraventa", short_name: "Inmoinmuebles", start_url: location.pathname + (DEMO ? "?demo=1" : ""), display: "standalone", background_color: "#F2F5FD", theme_color: "#0B0F14", lang: "es-CO", icons: [{ src: png, sizes: "192x192", type: "image/png" }] };
+          $("#manifestLink").href = "data:application/manifest+json," + encodeURIComponent(JSON.stringify(man));
+        } catch (e) { /* sin icono dinámico */ }
+      };
+      img.src = "marca/isotipo_app.svg";
     } catch (e) { /* sin icono dinámico */ }
   }
 
