@@ -14,15 +14,16 @@
 
   /* ---- titulo segun d (lista cerrada, textContent) y parametros de la campana ---- */
   var TITULOS = {
-    ciudades: '¿Te escriben por un diseño de sonrisa desde ciudades donde no tienes consultorio?',
-    pocos: 'Te escriben mucho, pero vienen pocos pacientes',
-    tarde: '¿Cuántos pacientes perdiste hoy porque tu clínica tardó en responder?',
-    precio: 'Los pocos pacientes de tu zona preguntan el precio y no vuelven',
-    promocionar: '¿Le das «promocionar» a tus publicaciones y te llegan me gusta, no pacientes?',
-    seleccion: 'Trabajamos solo con clínicas con las que podemos crecer juntos',
-    retarget: '¿Cuántos pacientes perdiste hoy porque tu clínica tardó en responder?'
+    ciudades: 'Doctor, tu pauta no está fallando: te está trayendo gente que no puede venir a tu consultorio',
+    pocos: 'Te escriben muchos por la pauta, pero pocos llegan a la valoración. Aquí te muestro por qué',
+    tarde: 'Si tu clínica responde después de 5 minutos, ese paciente ya se fue con otro',
+    caso: 'Un odontólogo invirtió $5,5 millones en pauta y facturó más de $60 millones en 4 meses. Así lo hicimos',
+    seleccion: 'No trabajo con todos los odontólogos. Mira si tu clínica califica',
+    precio: 'Te preguntan el precio y te dejan en visto. El problema no es el precio',
+    promocionar: 'Darle «promocionar» te trae me gusta. Esto es lo que te trae pacientes',
+    retarget: 'Así convierten los mensajes de la pauta en pacientes que sí llegan a la valoración'
   };
-  var TITULO_DEFECTO = TITULOS.tarde;
+  var TITULO_DEFECTO = TITULOS.retarget;
   var q = new URLSearchParams(location.search), P = {};
   try { P = JSON.parse(sessionStorage.getItem('gp_params') || '{}'); } catch (e) {}
   ['d', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'ad_name', 'fbclid'].forEach(function (k) { if (q.get(k)) P[k] = q.get(k).slice(0, 200); });
