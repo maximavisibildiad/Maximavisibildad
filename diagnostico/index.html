@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0B0C0E">
+<link rel="icon" href="data:,">
+<title>Diagnóstico para tu clínica | Growth Partner</title>
+<link rel="preload" href="/diagnostico/media/Geist-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/diagnostico/media/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/diagnostico/estilo.css">
+<script src="/diagnostico/config.js"></script>
+<script src="/diagnostico/pixel.js"></script>
+<script>GPPixel.init();</script>
+</head>
+<body>
+<main>
+<img class="logo" src="/diagnostico/media/logo.webp" alt="Growth Partner" width="520" height="79">
+
+<section id="vsl-sec">
+  <h1 id="titulo">¿Cuántos pacientes perdiste hoy porque tu clínica tardó en responder?</h1>
+  <p class="alianza">Somos tus aliados: ganamos más cuando tu clínica gana más.</p>
+
+  <div class="video">
+    <video id="vsl" muted playsinline preload="metadata" disablepictureinpicture disableremoteplayback controlslist="nodownload noplaybackrate nofullscreen" poster="/diagnostico/media/poster.webp" width="1280" height="720" aria-label="Video de Juan Pablo Mesa: diagnóstico para tu clínica">
+      <source src="/diagnostico/media/vsl_prueba_720.mp4" type="video/mp4">
+    </video>
+    <button class="capa" id="tap-sonido" type="button" hidden><span>Toca para escuchar</span></button>
+    <button class="capa" id="tap-play" type="button" hidden><span>Toca para ver el video</span></button>
+    <div class="capa" id="final" hidden style="background:rgba(11,12,14,.8)"><button class="btn sec" id="b-repetir" type="button" style="width:auto;padding:12px 22px">Ver de nuevo</button></div>
+  </div>
+  <div class="bar" id="bar" role="progressbar" aria-label="Avance del video" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="bar-t"><i id="bar-fill"></i></div></div>
+  <div class="reanudar" id="reanudar" hidden>
+    <button class="btn" id="b-reanudar" type="button">Seguir donde ibas</button>
+    <button class="btn sec" id="b-inicio" type="button">Ver desde el inicio</button>
+  </div>
+  <p class="s" id="msg-boton">Mira el video: cuando avances un poco más, aparece el botón para pedir tu diagnóstico.</p>
+  <button class="btn" id="btn-diag" type="button" hidden>Quiero mi diagnóstico</button>
+  <p class="prueba" id="aviso-prueba" hidden>Video de prueba, se reemplaza por el VSL real.</p>
+</section>
+
+<section id="form-sec" hidden>
+  <div class="fb" aria-hidden="true"><i id="form-prog"></i></div>
+  <button id="atras" type="button" hidden>← Atrás</button>
+  <div id="pasos"></div>
+</section>
+
+<section id="vista-paciente" hidden>
+  <h2>Gracias por escribirnos</h2>
+  <p>Somos una agencia para clínicas; no damos citas médicas. Para pedir una cita, comunícate directamente con tu doctor o con su clínica.</p>
+  <button class="link" type="button" data-corregir>Marqué mal mi respuesta</button>
+</section>
+
+<section id="vista-nocalifica" hidden>
+  <h2>Gracias por tu interés</h2>
+  <p>Con lo que nos cuentas, por ahora no podemos agendar un diagnóstico. Gracias por tu tiempo y mucho éxito con tu negocio.</p>
+  <button class="link" type="button" data-corregir>Marqué mal una respuesta</button>
+</section>
+
+<section id="vista-calendario" hidden>
+  <h2>Elige tu hora</h2>
+  <p>El diagnóstico dura 45 minutos y es por Google Meet. Las horas son de Colombia. Usa el mismo WhatsApp que acabas de escribir.</p>
+  <div class="cal" id="cal-caja"></div>
+</section>
+
+<section id="vista-error" hidden>
+  <h2>No pudimos guardar tus datos</h2>
+  <p>Escríbenos por WhatsApp al <a href="https://wa.me/573158313357">+57 315 831 3357</a> y te agendamos de inmediato.</p>
+</section>
+
+<template id="plantilla-contacto">
+  <h2 class="qh" id="q-titulo">Tus datos de contacto</h2>
+  <p class="s">Los usamos para enviarte la invitación y los recordatorios de tu diagnóstico.</p>
+  <form id="f-contacto" novalidate autocomplete="on">
+    <label>Tu nombre<input name="nombre" type="text" autocomplete="name" maxlength="80" required></label>
+    <label>Nombre de tu clínica<input name="clinica" type="text" autocomplete="organization" maxlength="80" required></label>
+    <label>Tu WhatsApp<input name="whatsapp" type="tel" inputmode="tel" autocomplete="tel" placeholder="315 123 4567" maxlength="20" required></label>
+    <label>Tu correo<input name="correo" type="email" autocomplete="email" maxlength="100" required></label>
+    <label class="ck" for="consent"><input type="checkbox" id="consent" name="consent"><span>Autorizo que Growth Partner, a cargo de Juan Pablo Mesa, use mis datos para agendar mi diagnóstico y contactarme por WhatsApp, llamada y correo sobre mi cita, según la <a href="/privacidad/" target="_blank" rel="noopener">política de tratamiento de datos</a>.</span></label>
+    <label class="ck" for="contenido"><input type="checkbox" id="contenido" name="contenido"><span>Quiero recibir también contenido y novedades de Growth Partner (opcional).</span></label>
+    <p class="error" id="f-error" role="alert"></p>
+    <button class="btn" type="submit">Continuar y elegir mi hora</button>
+  </form>
+</template>
+
+<footer><a href="/privacidad/">Política de tratamiento de datos</a></footer>
+</main>
+<script>if(GP_CONFIG.VIDEO_ES_DE_PRUEBA){document.getElementById('aviso-prueba').hidden=false}
+(function(){var v=document.getElementById('vsl'),s=v.querySelector('source');if(GP_CONFIG.VIDEO_SRC&&s.getAttribute('src')!==GP_CONFIG.VIDEO_SRC){s.src=GP_CONFIG.VIDEO_SRC;v.load()}if(GP_CONFIG.POSTER&&v.getAttribute('poster')!==GP_CONFIG.POSTER)v.poster=GP_CONFIG.POSTER})();</script>
+<script src="/diagnostico/form.js" defer></script>
+<script src="/diagnostico/vsl.js" defer></script>
+</body>
+</html>
