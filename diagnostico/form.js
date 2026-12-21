@@ -35,13 +35,11 @@
   /* ---- preguntas ---- */
   var O = function (a) { return a.map(function (x) { return { v: x[0], t: x[1] }; }); };
   var PASOS = [
-    { k: 'persona', t: '¿Quién eres?', o: O([['doctor', 'Doctor o dueño de la clínica'], ['equipo', 'Equipo o administración de una clínica'], ['paciente', 'Soy paciente buscando un doctor']]) },
-    { k: 'tipo', t: '¿Qué tipo de clínica tienes?', o: O([['odontologia', 'Odontología'], ['armonizacion', 'Armonización o medicina estética'], ['cirugia', 'Cirugía plástica'], ['otra_citas', 'Otra especialidad con citas'], ['otro_negocio', 'Otro negocio sin citas']]) },
+    { k: 'persona', t: '¿Quién eres?', o: O([['doctor', 'Doctor o dueño de la clínica'], ['equipo', 'Equipo o administración de una clínica'], ['paciente', 'Soy paciente buscando un doctor'], ['otro_negocio', 'Tengo otro negocio (sin citas)']]) },
     { k: 'facturacion_rango', t: '¿Cuánto factura tu clínica al mes?', o: O([['menos_10', 'Menos de $10 millones'], ['10_50', 'Entre $10 y $50 millones'], ['50_100', 'Entre $50 y $100 millones'], ['mas_100', 'Más de $100 millones']]) },
-    { k: 'ciudad', t: '¿En qué ciudad está tu clínica?', o: O([['Cali', 'Cali'], ['Medellín', 'Medellín'], ['Bogotá', 'Bogotá'], ['Cartagena', 'Cartagena'], ['otra', 'Otra']]), otra: true },
-    { k: 'problema', t: '¿Cuál es el mayor problema de tu clínica hoy?', o: O([['pocos_nuevos', 'Me escriben pocos pacientes nuevos'], ['no_agendan', 'Me escriben, preguntan el precio y no agendan'], ['no_llegan', 'Agendan, pero no llegan a la cita'], ['no_cierran', 'Llegan a la cita, pero no cierran'], ['sin_medicion', 'No sé cuántos pacientes me trae la pauta ni cuánto me cuestan']]) },
-    { k: 'decisor', t: '¿Quién más decide si invertir en la clínica?', ayuda: 'Si decides con alguien más, lo ideal es que esté en la llamada.', o: O([['yo', 'Solo yo'], ['socio', 'Mi socio o socios, o mi pareja'], ['otra', 'Otra persona']]), contacto: true }
+    { k: 'problema', t: '¿Cuál es el mayor problema de tu clínica hoy?', o: O([['pocos_nuevos', 'Me escriben pocos pacientes nuevos'], ['no_agendan', 'Me escriben, preguntan el precio y no agendan'], ['no_llegan', 'Agendan, pero no llegan a la cita'], ['no_cierran', 'Llegan a la cita, pero no cierran'], ['sin_medicion', 'No sé cuántos pacientes me trae la pauta ni cuánto me cuestan']]) }
   ];
+  /* Formulario corto (JP 2026-12-20, benchmark de Carlos: 4 a 8 preguntas): tipo de clinica, ciudad, quien decide y nombre de la clinica pasan a la llamada. */
   var R = {}, idx = 0, enviando = false;
   var sec = $('form-sec'), cont = $('pasos'), prog = $('form-prog'), atras = $('atras');
 
@@ -65,29 +63,12 @@
     });
   }
   function elegir(p, o, caja) {
-    if (p.otra && o.v === 'otra') {
-      if (caja.querySelector('input')) return;
-      var i = el('input'); i.placeholder = 'Escribe tu ciudad'; i.setAttribute('aria-label', 'Tu ciudad'); i.maxLength = 60;
-      var b = el('button', 'btn', 'Continuar'); b.type = 'button';
-      b.onclick = function () { if (!i.value.trim()) { i.focus(); return; } R[p.k] = i.value.trim(); avanzar(); };
-      caja.appendChild(i); caja.appendChild(b); i.focus(); return;
-    }
-    if (p.contacto) {
-      R[p.k] = o.v;
-      if (o.v !== 'yo' && !caja.querySelector('input')) {
-        var c = el('input'); c.placeholder = 'WhatsApp o correo de esa persona (opcional)'; c.setAttribute('aria-label', 'Contacto de quien decide, opcional'); c.maxLength = 120;
-        var b2 = el('button', 'btn', 'Continuar'); b2.type = 'button';
-        b2.onclick = function () { R.contacto_decisor = c.value.trim(); avanzar(); };
-        caja.appendChild(c); caja.appendChild(b2); c.focus(); return;
-      }
-      avanzar(); return;
-    }
     R[p.k] = o.v; avanzar();
   }
   function avanzar() {
     var p = PASOS[idx];
     if (p.k === 'persona' && R.persona === 'paciente') { medir('paciente', {}); ver('vista-paciente'); return; }
-    if ((p.k === 'tipo' && R.tipo === 'otro_negocio') || (p.k === 'facturacion_rango' && R.facturacion_rango === 'menos_10')) {
+    if ((p.k === 'persona' && R.persona === 'otro_negocio') || (p.k === 'facturacion_rango' && R.facturacion_rango === 'menos_10')) {
       store.set('dq', hoy()); medir('no_califica', {}); ver('vista-nocalifica'); return;
     }
     idx++;
@@ -111,13 +92,12 @@
     return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }, function () { return ''; });
   }
   function norm(s) { return String(s).toLowerCase().trim(); }
-  function ciudadNorm(s) { return norm(s).normalize('NFD').replace(/[^a-z]/g, ''); }
 
   function enviar(ev) {
     ev.preventDefault(); if (enviando) return;
     var f = ev.target, err = $('f-error'); err.textContent = '';
-    var nombre = f.nombre.value.trim(), clinica = f.clinica.value.trim(), correo = f.correo.value.trim(), w = tel(f.whatsapp.value);
-    if (!nombre || !clinica) { err.textContent = 'Escribe tu nombre y el de tu clínica.'; return; }
+    var nombre = f.nombre.value.trim(), correo = f.correo.value.trim(), w = tel(f.whatsapp.value);
+    if (!nombre) { err.textContent = 'Escribe tu nombre.'; return; }
     if (!w) { err.textContent = 'Escribe tu WhatsApp con 10 dígitos, por ejemplo 315 123 4567.'; return; }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) { err.textContent = 'Escribe un correo válido: ahí llega la invitación a la llamada.'; return; }
     if (!f.consent.checked) { err.textContent = 'Para agendar necesitamos tu autorización para usar tus datos.'; return; }
@@ -131,19 +111,18 @@
     var fbclid = P.fbclid || '', fbc = cookie('_fbc') || (fbclid ? 'fb.1.' + Date.now() + '.' + fbclid : '');
     var consentTexto = f.querySelector('label[for=consent]').textContent.trim();
     var base = {
-      nombre: nombre, clinica: clinica, whatsapp: '+' + w, correo: correo,
-      persona: R.persona, tipo: R.tipo, facturacion_rango: R.facturacion_rango, ciudad: R.ciudad, problema: R.problema,
-      decisor: R.decisor, contacto_decisor: R.contacto_decisor || '',
+      nombre: nombre, whatsapp: '+' + w, correo: correo,
+      persona: R.persona, facturacion_rango: R.facturacion_rango, problema: R.problema,
       califica: true, origen: 'pagina', etiquetas: ['origen-pagina', 'califica', 'consent-datos'].concat(f.contenido.checked ? ['consent-contenido'] : []),
       consent_texto: consentTexto, consent_fecha: ahora.toISOString(), consent_version: C.CONSENT_VERSION, consent_contenido: !!f.contenido.checked,
       event_id: eventId, schedule_event_id: schId, d: d, ad_name: P.ad_name || '', fbclid: fbclid, fbp: cookie('_fbp'), fbc: fbc, url_entrada: P.url_entrada || ''
     };
     ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'].forEach(function (k) { base[k] = P[k] || ''; });
     var partes = nombre.split(/\s+/);
-    Promise.all([sha(norm(correo)), sha(w), sha(norm(partes[0])), sha(partes.length > 1 ? norm(partes.slice(1).join('')) : ''), sha(ciudadNorm(R.ciudad || '')), sha('co')]).then(function (h) {
-      base.hash = { em: h[0], ph: h[1], fn: h[2], ln: h[3], ct: h[4], country: h[5] };
+    Promise.all([sha(norm(correo)), sha(w), sha(norm(partes[0])), sha(partes.length > 1 ? norm(partes.slice(1).join('')) : ''), sha('co')]).then(function (h) {
+      base.hash = { em: h[0], ph: h[1], fn: h[2], ln: h[3], country: h[4] };
       /* Lead: unico evento del embudo para quien califica; mismo event_id que el servidor */
-      if (window.fbq) window.fbq('track', 'Lead', { content_name: R.tipo }, { eventID: eventId });
+      if (window.fbq) window.fbq('track', 'Lead', { content_name: R.persona }, { eventID: eventId });
       medir('califica', { event_id: eventId });
       return mandar(base, 0);
     }).then(function (ok) {
