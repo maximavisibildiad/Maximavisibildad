@@ -6,7 +6,7 @@ window.GP_CONFIG = {
   /* Inbound Webhook de GHL (Maxima Visibilidad). Vacio = el formulario no envia nada (modo prueba). */
   WEBHOOK_URL: '',
   /* URL del calendario incrustado de GHL "Diagnostico de viabilidad". Vacio = se muestra un aviso en su lugar. */
-  CALENDAR_URL: '',
+  CALENDAR_URL: 'https://api.leadconnectorhq.com/widget/booking/2toWqaWzbsKRGtBcMupB',
   /* VSL real (editado 2026-12-20). Dos versiones: cambia solo el hook de apertura; el resto es igual.
      hook1 = "las clinicas pierden pacientes porque otra respondio primero"; hook2 = "agenda de referidos y chats que preguntan precio y desaparecen".
      Se elige por la clave ?d= del anuncio (HOOK_POR_ANUNCIO); sin clave = HOOK_DEFECTO. Pantallas <= 600 px o ahorro de datos = 540p. */
