@@ -2,9 +2,9 @@
    Todo lo que esta vacio o marcado "PRUEBA" falta por conectar (spec SPEC_EMBUDO_VSL_2026-12-20.md). */
 window.GP_CONFIG = {
   /* Pixel de Meta. Vacio = el pixel NO se carga (ningun evento sale). */
-  PIXEL_ID: '',
+  PIXEL_ID: '1019873392667756',
   /* Inbound Webhook de GHL (Maxima Visibilidad). Vacio = el formulario no envia nada (modo prueba). */
-  WEBHOOK_URL: '',
+  WEBHOOK_URL: 'https://services.leadconnectorhq.com/hooks/7QwPqGc8uyS6dFPU1HYh/webhook-trigger/46720fd8-d448-4572-bda1-3d38cc7debed',
   /* URL del calendario incrustado de GHL "Diagnostico de viabilidad". Vacio = se muestra un aviso en su lugar. */
   CALENDAR_URL: 'https://api.leadconnectorhq.com/widget/booking/2toWqaWzbsKRGtBcMupB',
   /* VSL real (editado 2026-12-20). Dos versiones: cambia solo el hook de apertura; el resto es igual.
