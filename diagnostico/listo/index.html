@@ -18,6 +18,8 @@
 <h1>Tu diagnóstico quedó agendado</h1>
 <p>Revisa tu correo: ahí está la invitación con el link de Google Meet. Haz estos 3 pasos ahora, te toman 60 segundos.</p>
 
+<div class="vlibre"><video class="vl" data-v="gracias" controls playsinline preload="metadata" controlslist="nodownload" poster="/diagnostico/media/gracias_poster.webp" width="1280" height="720" aria-label="Mensaje de Juan Pablo Mesa"><source data-base="gracias" type="video/mp4"></video></div>
+
 <ol class="pasos">
   <li><b>Guarda nuestro WhatsApp.</b> Así los recordatorios te llegan a ti y no se pierden.
     <a class="btn" id="vcf" href="#" download="Growth Partner.vcf">Guardar contacto +57 315 831 3357</a></li>
@@ -26,6 +28,15 @@
   <li><b>Pon una alarma 10 minutos antes.</b> <span id="alarma-texto">Abre la invitación de tu correo y crea la alarma 10 minutos antes de la hora.</span>
     <a class="btn sec" id="ics" href="#" hidden download="diagnostico-growth-partner.ics">Añadir alarma al calendario</a></li>
 </ol>
+
+<h2 class="sub">Lo que más me preguntan los doctores</h2>
+<div class="faq">
+  <details><summary>¿Cuándo empiezo a vender?</summary><div class="vlibre"><video class="vl" data-v="pregunta1" controls playsinline preload="none" controlslist="nodownload" poster="/diagnostico/media/pregunta1_poster.webp" width="1280" height="720" aria-label="¿Cuándo empiezo a vender?"><source data-base="pregunta1" type="video/mp4"></video></div></details>
+  <details><summary>¿Funciona para mi especialidad?</summary><div class="vlibre"><video class="vl" data-v="pregunta2" controls playsinline preload="none" controlslist="nodownload" poster="/diagnostico/media/pregunta2_poster.webp" width="1280" height="720" aria-label="¿Funciona para mi especialidad?"><source data-base="pregunta2" type="video/mp4"></video></div></details>
+  <details><summary>¿Y si no tengo tiempo para implementarlo?</summary><div class="vlibre"><video class="vl" data-v="pregunta3" controls playsinline preload="none" controlslist="nodownload" poster="/diagnostico/media/pregunta3_poster.webp" width="1280" height="720" aria-label="¿Y si no tengo tiempo para implementarlo?"><source data-base="pregunta3" type="video/mp4"></video></div></details>
+  <details><summary>Ya trabajé con una agencia y no funcionó</summary><div class="vlibre"><video class="vl" data-v="pregunta4" controls playsinline preload="none" controlslist="nodownload" poster="/diagnostico/media/pregunta4_poster.webp" width="1280" height="720" aria-label="Ya trabajé con una agencia y no funcionó"><source data-base="pregunta4" type="video/mp4"></video></div></details>
+  <details><summary>¿Quién paga los anuncios?</summary><div class="vlibre"><video class="vl" data-v="pregunta5" controls playsinline preload="none" controlslist="nodownload" poster="/diagnostico/media/pregunta5_poster.webp" width="1280" height="720" aria-label="¿Quién paga los anuncios?"><source data-base="pregunta5" type="video/mp4"></video></div></details>
+</div>
 
 <h2 class="sub">Cómo es la llamada (45 minutos, aproximado)</h2>
 <table>
@@ -54,6 +65,20 @@
 (function () {
   var C = window.GP_CONFIG || {};
   var ls = { g: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, s: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+  /* Videos de gracias y preguntas: 540p en pantallas chicas o ahorro de datos. Medicion interna (nunca a Meta): primer play de cada video. */
+  var chico = (window.matchMedia && matchMedia('(max-width:600px)').matches) || (navigator.connection && navigator.connection.saveData);
+  Array.prototype.forEach.call(document.querySelectorAll('video.vl'), function (v) {
+    var so = v.querySelector('source'); so.src = '/diagnostico/media/' + so.getAttribute('data-base') + (chico ? '_540' : '_720') + '.mp4'; v.load();
+    v.addEventListener('play', function () {
+      if (v._medido) return; v._medido = 1;
+      try { var l = JSON.parse(localStorage.getItem('gp_med_log') || '[]'); l.push({ ev: 'play_' + v.getAttribute('data-v'), ts: Date.now() }); localStorage.setItem('gp_med_log', JSON.stringify(l.slice(-200))); } catch (e) {}
+      if (C.MEDICION && C.MEDICION.CONSOLA) console.log('[GP medicion] play_' + v.getAttribute('data-v'));
+    });
+  });
+  /* al abrir una pregunta, pausar las demas */
+  Array.prototype.forEach.call(document.querySelectorAll('.faq details'), function (d) {
+    d.addEventListener('toggle', function () { if (!d.open) { var x = d.querySelector('video'); if (x) x.pause(); } });
+  });
   /* vCard del 315 (se arma en el navegador, sin servidor) */
   var vcf = 'BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Growth Partner\r\nORG:Growth Partner\r\nTEL;TYPE=CELL:+573158313357\r\nEND:VCARD\r\n';
   document.getElementById('vcf').href = URL.createObjectURL(new Blob([vcf], { type: 'text/vcard' }));
