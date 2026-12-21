@@ -17,10 +17,11 @@
   var sid = Math.random().toString(36).slice(2, 10);
   var P = {}; try { P = JSON.parse(sessionStorage.getItem('gp_params') || '{}'); } catch (e) {}
   function medir(ev, extra) {
-    var d = { sid: sid, v: C.VSL_VERSION, d: P.d || '', utm_content: P.utm_content || '', ev: ev, ts: Date.now() };
+    var d = { sid: sid, v: C.VSL_VERSION, d: P.d || '', utm_content: P.utm_content || '', ev: ev, ts: Date.now(), hook: v.getAttribute('data-hook') || '' };
     for (var k in extra) d[k] = extra[k];
     try { var l = JSON.parse(localStorage.getItem('gp_med_log') || '[]'); l.push(d); localStorage.setItem('gp_med_log', JSON.stringify(l.slice(-200))); } catch (e) {}
     if (C.MEDICION && C.MEDICION.CONSOLA) console.debug('[med]', d);
+    if (window.GPEnviar) window.GPEnviar(d);
     if (C.MEDICION && C.MEDICION.ENDPOINT) { try { fetch(C.MEDICION.ENDPOINT, { method: 'POST', body: JSON.stringify(d), keepalive: true, headers: { 'Content-Type': 'application/json' } }); } catch (e) {} }
   }
   window.GPMedir = medir;

@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="/diagnostico/estilo.css">
 <script src="/diagnostico/config.js"></script>
 <script src="/diagnostico/pixel.js"></script>
+<script src="/diagnostico/medicion.js" defer></script>
 </head>
 <body>
 <main>
@@ -73,6 +74,7 @@
       if (v._medido) return; v._medido = 1;
       try { var l = JSON.parse(localStorage.getItem('gp_med_log') || '[]'); l.push({ ev: 'play_' + v.getAttribute('data-v'), ts: Date.now() }); localStorage.setItem('gp_med_log', JSON.stringify(l.slice(-200))); } catch (e) {}
       if (C.MEDICION && C.MEDICION.CONSOLA) console.log('[GP medicion] play_' + v.getAttribute('data-v'));
+      if (window.GPEnviar) { var sid = sessionStorage.getItem('gp_sid') || Math.random().toString(36).slice(2, 10); try { sessionStorage.setItem('gp_sid', sid); } catch (e) {} window.GPEnviar({ sid: sid, ev: 'gracias_play_' + v.getAttribute('data-v'), v: C.VSL_VERSION }); }
     });
   });
   /* al abrir una pregunta, pausar las demas */

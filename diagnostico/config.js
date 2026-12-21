@@ -25,7 +25,11 @@ window.GP_CONFIG = {
   /* Fraccion vista (maxVisto/duracion) que desbloquea el boton. Decision de JP: 40 %. */
   UMBRAL_BOTON: 0.40,
   /* Medicion interna (retencion). NUNCA va a fbq. ENDPOINT vacio = solo localStorage (gp_med_log) y consola. */
-  MEDICION: { ENDPOINT: '', CONSOLA: true },
+  MEDICION: { ENDPOINT: '', CONSOLA: false,
+    /* Formulario de Google «GP · Métricas del VSL» (cuenta de JP) -> hoja «GP · Métricas del VSL». Sin datos personales:
+       solo sesión aleatoria, versión+hook, clave del anuncio, evento, valor y tipo de dispositivo. Se envía en segundo plano (no afecta la carga). */
+    FORM: 'https://docs.google.com/forms/d/e/1FAIpQLSdxocs8vFnP0OhUQN3rIEUL9xYLdWZT1HCUMRpM1_xLQ59kjg/formResponse',
+    CAMPOS: { sesion: 'entry.1960147550', version: 'entry.1432197905', anuncio: 'entry.756906909', evento: 'entry.397398947', valor: 'entry.1474755490', dispositivo: 'entry.774592612' } },
   /* Version del texto de la casilla de datos; sube cuando JP apruebe /privacidad/. */
   CONSENT_VERSION: 'borrador-1',
   WHATSAPP: '573158313357'

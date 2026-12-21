@@ -93,6 +93,7 @@ if(C.VIDEOS){var h=(C.HOOK_POR_ANUNCIO||{})[d]||C.HOOK_DEFECTO,par=C.VIDEOS[h]||
 var chico=(window.matchMedia&&matchMedia('(max-width:600px)').matches)||(navigator.connection&&navigator.connection.saveData);
 src=chico?par.v540:par.v720;v.setAttribute('data-hook',h)}
 if(src&&s.getAttribute('src')!==src){s.src=src;v.load()}if(C.POSTER&&v.getAttribute('poster')!==C.POSTER)v.poster=C.POSTER})();</script>
+<script src="/diagnostico/medicion.js" defer></script>
 <script src="/diagnostico/form.js" defer></script>
 <script src="/diagnostico/vsl.js" defer></script>
 </body>
