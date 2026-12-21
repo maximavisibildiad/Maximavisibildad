@@ -21,7 +21,7 @@ window.GP_CONFIG = {
   POSTER: '/diagnostico/media/poster_vsl.webp',
   VIDEO_ES_DE_PRUEBA: false,
   /* Cambiar la version al subir un VSL nuevo: reinicia el avance guardado de todos los visitantes. */
-  VSL_VERSION: 'vsl-2026-12-20',
+  VSL_VERSION: 'vsl-2026-12-20b',
   /* Fraccion vista (maxVisto/duracion) que desbloquea el boton. Decision de JP: 40 %. */
   UMBRAL_BOTON: 0.40,
   /* Medicion interna (retencion). NUNCA va a fbq. ENDPOINT vacio = solo localStorage (gp_med_log) y consola. */
