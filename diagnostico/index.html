@@ -23,8 +23,8 @@
   <p class="alianza">Somos tus aliados: ganamos más cuando tu clínica gana más.</p>
 
   <div class="video">
-    <video id="vsl" muted playsinline preload="metadata" disablepictureinpicture disableremoteplayback controlslist="nodownload noplaybackrate nofullscreen" poster="/diagnostico/media/poster.webp" width="1280" height="720" aria-label="Video de Juan Pablo Mesa: diagnóstico para tu clínica">
-      <source src="/diagnostico/media/vsl_prueba_720.mp4" type="video/mp4">
+    <video id="vsl" muted playsinline preload="metadata" disablepictureinpicture disableremoteplayback controlslist="nodownload noplaybackrate nofullscreen" poster="/diagnostico/media/poster_vsl.webp" width="1280" height="720" aria-label="Video de Juan Pablo Mesa: diagnóstico para tu clínica">
+      <source src="/diagnostico/media/vsl_hook1_720.mp4" type="video/mp4">
     </video>
     <button class="capa" id="tap-sonido" type="button" hidden><span>Toca para escuchar</span></button>
     <button class="capa" id="tap-play" type="button" hidden><span>Toca para ver el video</span></button>
@@ -87,7 +87,12 @@
 <footer><a href="/privacidad/">Política de tratamiento de datos</a></footer>
 </main>
 <script>if(GP_CONFIG.VIDEO_ES_DE_PRUEBA){document.getElementById('aviso-prueba').hidden=false}
-(function(){var v=document.getElementById('vsl'),s=v.querySelector('source');if(GP_CONFIG.VIDEO_SRC&&s.getAttribute('src')!==GP_CONFIG.VIDEO_SRC){s.src=GP_CONFIG.VIDEO_SRC;v.load()}if(GP_CONFIG.POSTER&&v.getAttribute('poster')!==GP_CONFIG.POSTER)v.poster=GP_CONFIG.POSTER})();</script>
+(function(){var C=GP_CONFIG,v=document.getElementById('vsl'),s=v.querySelector('source'),src=C.VIDEO_SRC,d='';
+try{d=new URLSearchParams(location.search).get('d')||(JSON.parse(sessionStorage.getItem('gp_params')||'{}').d)||''}catch(e){}
+if(C.VIDEOS){var h=(C.HOOK_POR_ANUNCIO||{})[d]||C.HOOK_DEFECTO,par=C.VIDEOS[h]||C.VIDEOS[C.HOOK_DEFECTO];
+var chico=(window.matchMedia&&matchMedia('(max-width:600px)').matches)||(navigator.connection&&navigator.connection.saveData);
+src=chico?par.v540:par.v720;v.setAttribute('data-hook',h)}
+if(src&&s.getAttribute('src')!==src){s.src=src;v.load()}if(C.POSTER&&v.getAttribute('poster')!==C.POSTER)v.poster=C.POSTER})();</script>
 <script src="/diagnostico/form.js" defer></script>
 <script src="/diagnostico/vsl.js" defer></script>
 </body>

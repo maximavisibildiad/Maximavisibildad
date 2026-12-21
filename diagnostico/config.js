@@ -7,12 +7,21 @@ window.GP_CONFIG = {
   WEBHOOK_URL: '',
   /* URL del calendario incrustado de GHL "Diagnostico de viabilidad". Vacio = se muestra un aviso en su lugar. */
   CALENDAR_URL: '',
-  /* VIDEO DE PRUEBA: 60 s generados con ffmpeg (carta de ajuste + tono). Se reemplaza por el VSL real editado. */
-  VIDEO_SRC: '/diagnostico/media/vsl_prueba_720.mp4',
-  POSTER: '/diagnostico/media/poster.webp',
-  VIDEO_ES_DE_PRUEBA: true,
+  /* VSL real (editado 2026-12-20). Dos versiones: cambia solo el hook de apertura; el resto es igual.
+     hook1 = "las clinicas pierden pacientes porque otra respondio primero"; hook2 = "agenda de referidos y chats que preguntan precio y desaparecen".
+     Se elige por la clave ?d= del anuncio (HOOK_POR_ANUNCIO); sin clave = HOOK_DEFECTO. Pantallas <= 600 px o ahorro de datos = 540p. */
+  VIDEOS: {
+    hook1: { v720: '/diagnostico/media/vsl_hook1_720.mp4', v540: '/diagnostico/media/vsl_hook1_540.mp4' },
+    hook2: { v720: '/diagnostico/media/vsl_hook2_720.mp4', v540: '/diagnostico/media/vsl_hook2_540.mp4' }
+  },
+  HOOK_POR_ANUNCIO: { tarde: 'hook1', caso: 'hook1', seleccion: 'hook1', retarget: 'hook1',
+                      pocos: 'hook2', precio: 'hook2', promocionar: 'hook2', ciudades: 'hook2' },
+  HOOK_DEFECTO: 'hook1',
+  VIDEO_SRC: '',
+  POSTER: '/diagnostico/media/poster_vsl.webp',
+  VIDEO_ES_DE_PRUEBA: false,
   /* Cambiar la version al subir un VSL nuevo: reinicia el avance guardado de todos los visitantes. */
-  VSL_VERSION: 'prueba1',
+  VSL_VERSION: 'vsl-2026-12-20',
   /* Fraccion vista (maxVisto/duracion) que desbloquea el boton. Decision de JP: 40 %. */
   UMBRAL_BOTON: 0.40,
   /* Medicion interna (retencion). NUNCA va a fbq. ENDPOINT vacio = solo localStorage (gp_med_log) y consola. */
