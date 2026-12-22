@@ -1,0 +1,39 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Creá con Claude el agente que contesta tu WhatsApp</title><meta name="description" content="Las instrucciones que necesita para contestar y ofrecer la cita."><link rel="canonical" href="https://yosoyjuanpablomesa.com/boveda/agente-whatsapp/"><meta property="og:type" content="website"><meta property="og:url" content="https://yosoyjuanpablomesa.com/boveda/agente-whatsapp/"><meta property="og:title" content="Creá con Claude el agente que contesta tu WhatsApp"><meta property="og:description" content="Las instrucciones que necesita para contestar y ofrecer la cita."><meta property="og:image" content="https://yosoyjuanpablomesa.com/boveda/agente-whatsapp/vista.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap" rel="stylesheet"><link rel="stylesheet" href="../estilo.css"></head><body>
+<header class="cab ancho"><a href="../" aria-label="Growth Partner, inicio de la bóveda"><img src="../logo.png" alt="Growth Partner"></a><a class="ir" href="../">Ver toda la bóveda</a></header>
+<main class="guia"><h1>Creá con Claude el agente que contesta tu WhatsApp</h1><p class="intro">Te escriben mientras estás en consulta y cuando contestás ya pasó mucho rato. Con esto le das a Claude la información de tu clínica, te escribe las instrucciones del agente y lo probás antes de conectarlo.</p><p class="meta">Prompt · 2 min de lectura · Sirve para clínicas y negocios que trabajan con citas</p>
+<h2>Cómo usarlo</h2>
+<ol><li>Copiá el prompt y llenalo con los datos reales de tu clínica.</li><li>Pegalo en Claude.</li><li>Leé las 10 respuestas de prueba y corregí las que no te gusten.</li><li>Hacé la prueba de paciente que está más abajo.</li></ol>
+<div class="prompt"><div class="barra"><strong>El prompt</strong><button class="btn">Copiar</button></div><pre>Escribí las instrucciones completas para un agente de WhatsApp de mi negocio.
+
+Negocio y ciudad: <mark>[nombre y ciudad]</mark>
+Qué ofrecemos y para quién: <mark>[procedimientos o servicios]</mark>
+Qué puede decir del precio: <mark>[precios, rangos o que se confirma en la valoración]</mark>
+Horarios y dirección: <mark>[datos]</mark>
+Datos que pide para apartar la cita: <mark>[nombre, servicio, día]</mark>
+Cómo hablamos: <mark>[de tú, de usted o de vos]</mark>
+A quién le pasa la conversación: <mark>[persona y horario]</mark>
+
+Reglas del agente:
+1. En el primer mensaje dice que es un asistente virtual.
+2. Mensajes cortos y una sola pregunta por mensaje.
+3. Cuando la persona quiere la cita, ofrece dos días y después dos horas disponibles de verdad.
+4. No diagnostica, no da indicaciones médicas, no promete resultados y no inventa precios ni horarios.
+5. Pasa a una persona las quejas, las urgencias, las preguntas médicas y a quien pida hablar con alguien. Si es una urgencia y no hay nadie, le dice que vaya a urgencias o llame al <mark>[número de emergencias, 123 en Colombia]</mark>.
+6. Pide solo los datos necesarios. No pide historia clínica ni fotos.
+
+Si falta un dato, preguntámelo antes de escribir. Después haceme 10 preguntas difíciles de clientes y mostrame qué contestaría el agente en cada una.</pre></div>
+<h2>Probalo como si fueras un paciente</h2>
+<div class="prompt"><div class="barra"><strong>Pedile esto a Claude</strong><button class="btn">Copiar</button></div><pre>Ahora contestame como el agente que acabás de escribir. Yo voy a ser el paciente. Contestá un mensaje a la vez y no te salgás de las instrucciones.</pre></div>
+<p>Hacé tres pruebas: uno que pregunta el precio, uno que no sabe qué necesita y uno que cuenta algo urgente. Si inventa un precio, diagnostica o no pasa la urgencia a una persona, todavía no lo conectés.</p>
+<h2>Para conectarlo a tu WhatsApp</h2>
+<p>Claude te escribe las instrucciones, pero no contesta tu WhatsApp. Hay dos caminos: el agente de IA de la app WhatsApp Business, si te aparece en tu cuenta, o una plataforma conectada con la API oficial de WhatsApp. Antes de pagar una plataforma, preguntá cuánto vale al mes y cuánto por mensaje.</p>
+<p class="ojo">No usés programas que se metan a tu WhatsApp sin la API oficial. WhatsApp te puede bloquear el número.</p>
+<h2>Cuidá los datos de tus pacientes</h2>
+<p>Contales para qué usás sus datos y pediles permiso. En Colombia eso lo regula la Ley 1581 de 2012, y los datos de salud tienen más protección.</p>
+<h2>Las primeras dos semanas</h2>
+<p>Leé las conversaciones todos los días. Mirá cuánto se demora en contestar, cuántas personas apartaron cita y cuántas pasaron a alguien de tu equipo.</p>
+<div class="acciones"><button class="btn sec" id="bajar">Descargar los textos</button></div>
+</main><section class="cierre"><div class="ancho"><h2>¿Y vos, cómo vas con tu negocio?</h2><p>Contame qué te está costando y miramos por dónde empezar.</p><a class="btn" href="https://ig.me/m/yosoyjuanpablomesa">Escribirme por Instagram</a></div></section><footer class="pie ancho">Juan Pablo Mesa · Growth Partner</footer><div class="aviso" id="aviso" role="status"></div>
+<script>const v=document.getElementById('aviso');let to;function di(m){v.textContent=m;v.classList.add('on');clearTimeout(to);to=setTimeout(()=>v.classList.remove('on'),2600)}
+document.querySelectorAll('.prompt').forEach(c=>{const x=c.querySelector('pre');c.querySelector('button').onclick=async()=>{try{await navigator.clipboard.writeText(x.textContent);di('Listo, ya lo copiaste')}catch(e){const r=document.createRange();r.selectNodeContents(x);const s=getSelection();s.removeAllRanges();s.addRange(r);let ok=false;try{ok=document.execCommand('copy')}catch(_){}di(ok?'Listo, ya lo copiaste':'Quedó seleccionado. Tocá Copiar en tu celular')}}});
+document.getElementById('bajar').onclick=()=>{const t=[...document.querySelectorAll('.prompt')].map(c=>c.querySelector('strong').textContent.toUpperCase()+'\n\n'+c.querySelector('pre').textContent).join('\n\n\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain;charset=utf-8'}));a.download='agente-whatsapp.txt';a.click()}</script></body></html>
