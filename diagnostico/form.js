@@ -88,7 +88,7 @@
   function cookie(n) { var m = document.cookie.match(new RegExp('(?:^|; )' + n + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : ''; }
   function tel(s) { var n = String(s).replace(/\D/g, ''); if (n.length === 12 && n.indexOf('57') === 0) n = n.slice(2); return /^3\d{9}$/.test(n) ? '57' + n : ''; }
   function sha(s) {
-    if (!(window.crypto && crypto.subtle)) return Promise.resolve('');
+    if (!s || !(window.crypto && crypto.subtle)) return Promise.resolve('');
     return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }, function () { return ''; });
   }
   function norm(s) { return String(s).toLowerCase().trim(); }
@@ -121,6 +121,9 @@
     var partes = nombre.split(/\s+/);
     Promise.all([sha(norm(correo)), sha(w), sha(norm(partes[0])), sha(partes.length > 1 ? norm(partes.slice(1).join('')) : ''), sha('co')]).then(function (h) {
       base.hash = { em: h[0], ph: h[1], fn: h[2], ln: h[3], country: h[4] };
+      /* claves planas para el CAPI del servidor (GHL): mismos hashes, user agent, hora y pagina del envio */
+      base.meta_em = h[0]; base.meta_ph = h[1]; base.meta_fn = h[2]; base.meta_ln = h[3]; base.meta_country = h[4];
+      base.client_user_agent = navigator.userAgent || ''; base.event_time = Math.floor(ahora.getTime() / 1000); base.page_url = location.href.split('#')[0];
       /* Lead: unico evento del embudo para quien califica; mismo event_id que el servidor */
       if (window.fbq) window.fbq('track', 'Lead', { content_name: R.persona }, { eventID: eventId });
       medir('califica', { event_id: eventId });
