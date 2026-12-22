@@ -30,7 +30,7 @@ window.GP_CONFIG = {
        solo sesión aleatoria, versión+hook, clave del anuncio, evento, valor y tipo de dispositivo. Se envía en segundo plano (no afecta la carga). */
     FORM: 'https://docs.google.com/forms/d/e/1FAIpQLSdxocs8vFnP0OhUQN3rIEUL9xYLdWZT1HCUMRpM1_xLQ59kjg/formResponse',
     CAMPOS: { sesion: 'entry.1960147550', version: 'entry.1432197905', anuncio: 'entry.756906909', evento: 'entry.397398947', valor: 'entry.1474755490', dispositivo: 'entry.774592612' } },
-  /* Version del texto de la casilla de datos; sube cuando JP apruebe /privacidad/. */
-  CONSENT_VERSION: 'borrador-1',
+  /* Version de /privacidad/ y del texto de la casilla de datos. Subirla en cada cambio de cualquiera de los dos. */
+  CONSENT_VERSION: 'v1.0-2026-12-22',
   WHATSAPP: '573158313357'
 };
