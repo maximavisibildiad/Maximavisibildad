@@ -62,7 +62,7 @@
   }
   function conSonidoDesde(t) {
     v.muted = false; conSonido = true; tapSonido.hidden = true; tapPlay.hidden = true; reanudar.hidden = true;
-    v.currentTime = t; intentarPlay(); medir('sonido', { desde: Math.round(t) });
+    try { v.currentTime = t; } catch (e) {} intentarPlay(); medir('sonido', { desde: Math.round(t) });
   }
   tapSonido.addEventListener('click', function () { conSonidoDesde(0); });
   tapPlay.addEventListener('click', function () { conSonidoDesde(v.currentTime || 0); });
@@ -83,12 +83,16 @@
       reanudar.hidden = false; bReanudar.textContent = 'Seguir donde ibas (min ' + mm(st.maxVisto) + ')';
       bReanudar.onclick = function () { medir('reanudar', {}); conSonidoDesde(st.maxVisto); };
       bInicio.onclick = function () { reanudar.hidden = true; v.muted = true; v.currentTime = 0; tapSonido.hidden = false; intentarPlay(); };
+      tapSonido.hidden = true; v.pause();
       return;
     }
     tapSonido.hidden = false;
     intentarPlay();
   }
-  if (v.readyState >= 1) arrancar(); else v.addEventListener('loadedmetadata', arrancar, { once: true });
+  /* El toque para ver va visible desde el inicio: el navegador de Instagram en iPhone no carga los metadatos
+     del video hasta que la persona toca, y esperar 'loadedmetadata' dejaba el video sin ningun boton (JP 2026-12-23). */
+  if (v.readyState >= 1) arrancar();
+  else { tapSonido.hidden = false; v.addEventListener('loadedmetadata', arrancar, { once: true }); intentarPlay(); }
 
   btn.addEventListener('click', function () { medir('boton', {}); document.dispatchEvent(new CustomEvent('gp:abrir-form')); });
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') { guardar(); medir('salida', { maxVisto: Math.round(st.maxVisto) }); } });
