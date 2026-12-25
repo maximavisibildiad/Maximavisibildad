@@ -1,0 +1,34 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>5 pasos para que Claude sea el director creativo de tu consulta</title><meta name="description" content="La skill con tu marca, el rol, la regla, los tres caminos y todo guardado para que Claude no te dé el anuncio de cualquier clínica."><link rel="canonical" href="https://yosoyjuanpablomesa.com/boveda/director-creativo/"><meta property="og:type" content="website"><meta property="og:url" content="https://yosoyjuanpablomesa.com/boveda/director-creativo/"><meta property="og:title" content="5 pasos para que Claude sea el director creativo de tu consulta"><meta property="og:description" content="La skill con tu marca, el rol, la regla, los tres caminos y todo guardado para que Claude no te dé el anuncio de cualquier clínica."><meta property="og:image" content="https://yosoyjuanpablomesa.com/boveda/director-creativo/vista.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap" rel="stylesheet"><link rel="stylesheet" href="../estilo.css"></head><body>
+<header class="cab ancho"><a href="../" aria-label="Growth Partner, inicio de la bóveda"><img src="../logo.png" alt="Growth Partner"></a><a class="ir" href="../">Ver toda la bóveda</a></header>
+<main class="guia"><h1>5 pasos para que Claude sea el director creativo de tu consulta</h1><p class="intro">Si le pedís a Claude un anuncio sin decirle nada de tu consulta, te da el mismo que le da a todo el mundo. Con estos 5 pasos le das tu marca, le pedís que opine y que te diga que no, y lo guardás todo para no repetirlo cada vez.</p><p class="meta">Skill · 2 min de lectura · Sirve para clínicas y consultas que hacen sus anuncios y publicaciones</p>
+<h2>Cómo usarla</h2>
+<ol><li>Llená la plantilla de tu marca con los datos reales de tu consulta.</li><li>Copiá la skill completa.</li><li>Si usás Claude en la web o en el celular, creá un Proyecto y pegala en sus instrucciones. Si usás Claude Code, guardala como .claude/skills/director-creativo/SKILL.md.</li><li>Pedile tu próximo anuncio o publicación y mirá qué te responde.</li></ol>
+<h2>Paso 1. Tu marca</h2>
+<p>Sin tu marca, Claude se la inventa. Llená esto una sola vez.</p>
+<div class="prompt"><div class="barra"><strong>La plantilla de tu marca</strong><button class="btn">Copiar</button></div><pre>Mi consulta: <mark>[nombre, especialidad y ciudad]</mark>
+Para quién es: <mark>[qué pacientes atendés y qué buscan]</mark>
+Colores: <mark>[color principal y uno o dos más, con su código si lo tenés]</mark>
+Letra: <mark>[nombre de la letra o «una letra limpia y fácil de leer»]</mark>
+Cómo le hablo al paciente: <mark>[de vos, de tú o de usted; cercano o formal]</mark>
+Palabras que sí uso: <mark>[por ejemplo: valoración, procedimiento, cita]</mark>
+Lo que nunca haría: <mark>[por ejemplo: prometer resultados, fotos de banco, precios falsos]</mark></pre></div>
+<h2>Pasos 2 a 5. La skill</h2>
+<div class="prompt"><div class="barra"><strong>La skill completa</strong><button class="btn">Copiar</button></div><pre>Sos el director creativo de mi consulta. No sos un diseñador que hace lo que le piden: opinás, recomendás y descartás, aunque la idea sea mía.
+
+Mi marca (leela antes de proponer cualquier cosa):
+<mark>[pegá aquí la plantilla de tu marca ya llena]</mark>
+
+Cada vez que te pida un anuncio, una publicación o una imagen:
+1. El rol: antes de hacerlo, decime qué opinás, qué recomendás y qué descartás de lo que te pedí, y por qué.
+2. La regla: si te muestro un anuncio de otra clínica, tomá la idea, nunca el diseño. Decime por qué funciona y llevalo a mi marca. Si lo que hacés se parece a la referencia, está mal.
+3. Tres caminos: antes de hacer el diseño, dame tres caminos distintos, escogé uno con su porqué y decime qué descartás de los otros dos. Yo apruebo.
+4. Nunca prometás resultados médicos, nunca inventés precios, cifras ni testimonios, y no usés fotos de pacientes.
+5. Si te falta un dato de mi consulta, preguntámelo antes de hacer nada.</pre></div>
+<p class="ojo">Claude te ayuda con la idea y el texto, pero lo que se publica lo revisás vos: que no prometa resultados y que no use fotos de pacientes sin su permiso por escrito.</p>
+<h2>Probala</h2>
+<p>Pedile «Haceme un anuncio para mi consulta» sin decirle nada más. Si te pregunta por tu marca o te dice qué descarta, quedó bien guardada. Si te da un anuncio genérico, revisá que la plantilla esté pegada completa.</p>
+<div class="acciones"><button class="btn sec" id="bajar">Descargar los textos</button></div>
+</main><section class="cierre"><div class="ancho"><h2>¿Y vos, cómo vas con tu negocio?</h2><p>Contame qué te está costando y miramos por dónde empezar.</p><a class="btn" href="https://ig.me/m/yosoyjuanpablomesa">Escribirme por Instagram</a></div></section><footer class="pie ancho">Juan Pablo Mesa · Growth Partner</footer><div class="aviso" id="aviso" role="status"></div>
+<script>const v=document.getElementById('aviso');let to;function di(m){v.textContent=m;v.classList.add('on');clearTimeout(to);to=setTimeout(()=>v.classList.remove('on'),2600)}
+document.querySelectorAll('.prompt').forEach(c=>{const x=c.querySelector('pre');c.querySelector('button').onclick=async()=>{try{await navigator.clipboard.writeText(x.textContent);di('Listo, ya lo copiaste')}catch(e){const r=document.createRange();r.selectNodeContents(x);const s=getSelection();s.removeAllRanges();s.addRange(r);let ok=false;try{ok=document.execCommand('copy')}catch(_){}di(ok?'Listo, ya lo copiaste':'Quedó seleccionado. Tocá Copiar en tu celular')}}});
+document.getElementById('bajar').onclick=()=>{const t=[...document.querySelectorAll('.prompt')].map(c=>c.querySelector('strong').textContent.toUpperCase()+'\n\n'+c.querySelector('pre').textContent).join('\n\n\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain;charset=utf-8'}));a.download='director-creativo.txt';a.click()}</script></body></html>
